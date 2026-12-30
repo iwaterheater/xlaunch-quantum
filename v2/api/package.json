@@ -1,0 +1,25 @@
+{
+  "name": "xlaunch-api",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "XLaunch API: mirrors the X Layer indexer into SQLite, serves /api/*, /api/ws, coin images and the site itself.",
+  "scripts": {
+    "build": "esbuild server=src/index.ts platform-key=src/platform-key.ts backup=src/backup.ts --bundle --platform=node --format=esm --target=node22 --outdir=dist --out-extension:.js=.mjs --external:sharp --external:bufferutil --external:utf-8-validate --banner:js=\"import { createRequire as __cr } from 'module'; const require = __cr(import.meta.url);\"",
+    "start": "node --no-warnings --env-file-if-exists=.env dist/server.mjs",
+    "dev": "npm run build && node --no-warnings --env-file-if-exists=.env dist/server.mjs",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/post-quantum": "^0.8.1",
+    "sharp": "^0.34.5",
+    "viem": "^2.58.0",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/ws": "^8.5.12",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.8.0"
+  }
+}
