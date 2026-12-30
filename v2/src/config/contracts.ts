@@ -25,9 +25,14 @@ const UPGRADEABLE: Record<keyof Launchers | "upgrades", string> = {
 /** The quantum contracts (contracts/src/quantum). Until their addresses are here the site leaves out what needs them: the
  *  vault, and the key registry on chain. The registry has to be the one the upgradeable factories were deployed with.
  *
- *  The vault factory is live since 2026-12-30 at 0x5f774371847779910d3381e3080d7f3e0f7d235d. It goes in here only once the
- *  site has a new key prove that it opens its vault BEFORE showing the address: a wrong hash locks the money for good. */
-export const QUANTUM: { keys: Hex | ""; vaultFactory: Hex | "" } = { keys: "0xe35171c92d11871fe791535feb7e3a9e4ddcfc36", vaultFactory: "" };
+ *  The vault factory is live since 2026-12-30 (block 79862997); `vaultCode` is what every vault runs, and part of its
+ *  address. Before the site shows a vault's address, the key proves that it opens it (proveVault in lib/pq/vault.ts): a
+ *  wrong address would lock the money for good. */
+export const QUANTUM: { keys: Hex | ""; vaultFactory: Hex | ""; vaultCode: Hex | "" } = {
+  keys: "0xe35171c92d11871fe791535feb7e3a9e4ddcfc36",
+  vaultFactory: "0x5f774371847779910d3381e3080d7f3e0f7d235d",
+  vaultCode: "0x749e99ef70f4aa74dfd9c08ef7d950950a22d3c7",
+};
 
 /** The contracts of 2026-08. Their code can't be changed. */
 const FIXED: Launchers = {

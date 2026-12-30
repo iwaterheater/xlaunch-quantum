@@ -1,17 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, parseAbiParameters, toBytes, toHex, zeroHash, type Hex } from "viem";
+import { BaseError, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, hexToBytes, keccak256, parseAbiParameters, toBytes, toHex, zeroHash, type Hex } from "viem";
 import { CHAIN_ID, ZERO } from "@/config/contracts";
 import { VAULT_FACTORY } from "@/config/quantum";
 import { NATIVE_QUOTE, QUOTES } from "@/config/quotes";
 import { useStats, useUser } from "@/lib/api";
 import { distributorAbi, erc20Abi } from "@/lib/chain/abis";
 import { normalizeAddress } from "@/lib/chain/address";
-import { chain, chainTime } from "@/lib/chain/client";
+import { chain, chainTime, publicChain } from "@/lib/chain/client";
 import { fromUnits } from "@/lib/chain/units";
 import type { Tx } from "@/lib/chain/wallet";
 import { quantumVaultAbi, quantumVaultFactoryAbi } from "./abi";
 import { publicKeyOf, signWithKey } from "./keystore";
+import { fingerprintOf, vaultAddressOf } from "./statement";
 
 // The quantum vault: a small contract of its own for every quantum key, which moves what it holds only on that key's
 // ML-DSA-65 signature. A deposit is an ordinary transfer to its address. Any wallet may carry a signed order to it and
@@ -122,6 +123,41 @@ export async function orderTx(wallet: string, vault: Vault, calls: Call[], minut
   return vault.open
     ? { to: vault.address, data: encodeFunctionData({ abi: quantumVaultAbi, functionName: "execute", args }) }
     : { to: VAULT_FACTORY!, data: encodeFunctionData({ abi: quantumVaultFactoryAbi, functionName: "createAndExecute", args }) };
+}
+
+/** Why a vault can't be trusted with money. mismatch: the address isn't the key's, by the factory or by our own sum.
+ *  moved: a guardian handed it to another key, or is about to. refused: the network doesn't take the key's signature. */
+export class VaultError extends Error {
+  constructor(readonly what: "mismatch" | "moved" | "refused") {
+    super(what);
+    this.name = "VaultError";
+  }
+}
+
+/** Proves that the wallet's key opens its own vault, before anything is sent there, and gives its address. Free and
+ *  without a transaction: the key signs an order that does nothing, and X Layer's node says what the contract would
+ *  answer. The key has to be open. */
+export async function proveVault(wallet: string): Promise<Vault> {
+  const key = fingerprintOf(publicKeyOf(wallet));
+  const vault = await vaultOfKey(key);
+  if (vault.address !== vaultAddressOf(key)) throw new VaultError("mismatch");
+  if (vault.key !== key || vault.next) throw new VaultError("moved");
+  const tx = await orderTx(wallet, vault, []);
+  let data: Hex | undefined;
+  try {
+    ({ data } = await publicChain().call({ account: wallet as Hex, to: tx.to as Hex, data: tx.data }));
+  } catch (e) {
+    // the contract's own no; anything else is a node that didn't answer
+    if (e instanceof BaseError && /revert/i.test(e.message)) throw new VaultError("refused");
+    throw e;
+  }
+  // an address without code answers with nothing, which is no yes
+  if (!data || data === "0x") throw new VaultError("refused");
+  if (!vault.open) {
+    const [made] = decodeFunctionResult({ abi: quantumVaultFactoryAbi, functionName: "createAndExecute", data });
+    if (low(made) !== vault.address) throw new VaultError("mismatch");
+  }
+  return vault;
 }
 
 const call = (to: string, data: Hex, value = 0n): Call => ({ to: to as Hex, value, data });

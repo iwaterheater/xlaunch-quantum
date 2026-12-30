@@ -106,7 +106,7 @@ function Rules() {
 }
 
 /** The key's vault before its contract exists: opening it is an order signed by the key, which also proves that the key
- *  works before anything goes in. */
+ *  works before anything goes in. Until then its address isn't shown. */
 function NewVault({ wallet, vault }: { wallet: string; vault: Vault }) {
   const t = useT();
   const { busy, status, run } = useTxAction();
@@ -122,9 +122,6 @@ function NewVault({ wallet, vault }: { wallet: string; vault: Vault }) {
       >
         {busy ? t("Opening…") : t("Open the vault")}
       </Button>
-      <span className="num text-[12px] text-subtle">
-        {t("Address")}: {shortAddr(vault.address, 8, 6)}
-      </span>
       <TxLine status={status} className="w-full" />
     </Start>
   );
