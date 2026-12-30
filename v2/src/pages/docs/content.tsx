@@ -404,6 +404,7 @@ buy tax bps: 300          these three lines only
 sell tax bps: 300         for a dividend token
 split bps: holders 7000, creator 2000, burn 1000
 creator key: none         or: the fingerprint of the creator's key
+creator fees to vault: 0x…    this line only in a Quantum Launch
 issued: 2026-12-27T10:00:00.000Z
 `}</Code>
             <Bullets
@@ -449,6 +450,28 @@ issued: 2026-12-27T10:00:00.000Z
       },
       ...(VAULT_FACTORY
         ? [
+            {
+              id: "quantum-launch",
+              title: "Quantum Launch",
+              keywords: kw("quantum launch vault creator fees key mark badge"),
+              body: (
+                <>
+                  <P>
+                    {t(
+                      "In a Quantum Launch your own quantum key signs the launch next to ours, and your share of the trading fees goes to your vault from the first trade. Turn it on in the launch form. It works for instant pools: a dividend token can't name a vault at launch.",
+                    )}
+                  </P>
+                  <Bullets
+                    items={[
+                      t("Before the launch your key proves to the network that it opens the vault. That is free and sends no transaction."),
+                      t("The vault's address is a line of the signed text, so anyone can check it. The launch contract accepts no other fee wallet for that launch."),
+                      t("Anyone can collect the fees from the pool, and they land in the vault. To spend them, sign an order with your key on the Quantum page."),
+                      t("The owner of our contracts can point a token's payout at another wallet, as with every token here. The token then loses the mark. What is already in the vault is out of our reach."),
+                    ]}
+                  />
+                </>
+              ),
+            },
             {
               id: "vault",
               title: t("Quantum vault"),
@@ -871,6 +894,7 @@ const text = [
   \`telegram: \${JSON.stringify(file.telegram)}\`,
   \`website: \${JSON.stringify(file.website)}\`,
   "creator key: none", // or the keccak-256 of the creator's key, when file.quantum.creator is there
+  ...(file.quantum.vault ? [\`creator fees to vault: \${file.quantum.vault}\`] : []), // a Quantum Launch
   \`issued: \${new Date(file.quantum.issued * 1000).toISOString()}\`,
 ].join("\\n");
 
