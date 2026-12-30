@@ -202,6 +202,20 @@ async function reply(req: IncomingMessage, res: ServerResponse, f: File, headers
     res.writeHead(304, { ...headers, etag: f.etag }).end();
     return;
   }
+  // Safari plays a video only from a server that hands it out in parts.
+  const part = status === 200 && !f.squeeze && (!req.headers["if-range"] || req.headers["if-range"] === f.etag) && /^bytes=(\d*)-(\d*)$/.exec(String(req.headers.range ?? ""));
+  if (part && (part[1] || part[2])) {
+    const size = f.data.length;
+    const from = part[1] ? Number(part[1]) : Math.max(0, size - Number(part[2]));
+    const to = part[1] && part[2] ? Math.min(Number(part[2]), size - 1) : size - 1;
+    if (from > to) {
+      res.writeHead(416, { ...SAFE, "content-range": `bytes */${size}` }).end();
+      return;
+    }
+    res.writeHead(206, { ...headers, etag: f.etag, "accept-ranges": "bytes", "content-range": `bytes ${from}-${to}/${size}`, "content-length": String(to - from + 1) });
+    res.end(req.method === "HEAD" ? undefined : f.data.subarray(from, to + 1));
+    return;
+  }
   const accepts = String(req.headers["accept-encoding"] ?? "");
   let body = f.data;
   let encoding = "";
@@ -217,7 +231,7 @@ async function reply(req: IncomingMessage, res: ServerResponse, f: File, headers
     etag: encoding ? `W/${f.etag}` : f.etag,
     "content-length": String(body.length),
     ...(encoding ? { "content-encoding": encoding } : {}),
-    ...(f.squeeze ? { vary: "accept-encoding" } : {}),
+    ...(f.squeeze ? { vary: "accept-encoding" } : { "accept-ranges": "bytes" }),
   });
   res.end(req.method === "HEAD" ? undefined : body);
 }
