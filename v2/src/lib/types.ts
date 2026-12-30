@@ -108,6 +108,8 @@ export interface Token extends PairFields {
   creator_fees_native?: number;
   rewards_paid_native?: number;
   quantum?: QuantumMark;
+  /** A Quantum Launch: the vault of the creator's key, which both signatures name for the creator's fees; else "". */
+  vault?: string;
   /** Recent prices, when asked with spark=1. */
   spark?: number[];
 }
@@ -341,6 +343,8 @@ export interface CreatorFeeRow extends PairFields {
   creator_fee_recipient: string;
   /** Whether the fees go to this wallet: it may have launched the coin and lost it to a community takeover. */
   mine: boolean;
+  /** They go to the quantum vault of whoever launched it. */
+  vault: boolean;
   position_id: string;
   locker: string;
   hidden: boolean;

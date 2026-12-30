@@ -186,6 +186,8 @@ export interface LaunchAbout {
   /** For the permit: the factory's number of the pair, and the wallet the fees go to when it is not the creator. */
   config?: number;
   feeTo?: string;
+  /** A Quantum Launch: the vault of the creator's key, the same address as `feeTo`. */
+  vault?: string;
 }
 
 /** How many listed tokens already use this ticker (30 means "30 or more"). */

@@ -4,8 +4,8 @@
 //
 // It names the token's own address. That address is known before the launch (it follows from the creator and a salt),
 // and nobody else can deploy there, so a permit copied into another token's metadata checks against nothing.
-import { keccak256, type Hex } from "viem";
-import { CHAIN_ID } from "../../config/contracts";
+import { concatHex, keccak256, type Hex } from "viem";
+import { CHAIN_ID, QUANTUM } from "../../config/contracts";
 
 export const PQ_ALG = "ML-DSA-65";
 /** Sizes in bytes (FIPS 204, parameter set ML-DSA-65). */
@@ -34,6 +34,8 @@ export interface PermitFacts {
   tax?: { buy: number; sell: number; dividend: number; creator: number; burn: number };
   /** Fingerprint of the creator's quantum key, when they sign too. */
   creatorKey?: string;
+  /** A Quantum Launch: the vault of that key, which the creator's fees go to from the first trade. */
+  vault?: string;
   /** Unix seconds. */
   issued: number;
 }
@@ -51,6 +53,8 @@ export interface QuantumBlock {
   issued: number;
   platform: QuantumSignature;
   creator?: QuantumSignature;
+  /** The creator's vault, in a Quantum Launch: a line of the text both signatures cover. */
+  vault?: string;
 }
 
 /** The text both signatures cover. Free text goes in as JSON strings, so a line break inside a description can't pass
@@ -75,6 +79,8 @@ export function permitText(f: PermitFacts): string {
       ? [`buy tax bps: ${f.tax.buy}`, `sell tax bps: ${f.tax.sell}`, `split bps: holders ${f.tax.dividend}, creator ${f.tax.creator}, burn ${f.tax.burn}`]
       : []),
     `creator key: ${f.creatorKey ? f.creatorKey.toLowerCase() : "none"}`,
+    // only in a Quantum Launch: every other permit reads as it always did
+    ...(f.vault ? [`creator fees to vault: ${f.vault.toLowerCase()}`] : []),
     `issued: ${new Date(f.issued * 1000).toISOString()}`,
   ].join("\n");
 }
@@ -83,6 +89,13 @@ export const utf8 = (s: string): Uint8Array => new TextEncoder().encode(s);
 
 /** A public key's short name: the hash the contracts know it by. */
 export const fingerprintOf = (publicKey: Uint8Array): Hex => keccak256(publicKey);
+
+/** The vault made for a key: the factory's CREATE2 address of a minimal proxy (EIP-1167), with the fingerprint as salt.
+ *  Lowercase. The same as the factory's own `vaultOf`, without asking anyone. */
+export const vaultAddressOf = (fingerprint: Hex): Hex =>
+  `0x${keccak256(
+    concatHex(["0xff", QUANTUM.vaultFactory as Hex, fingerprint, keccak256(concatHex(["0x3d602d80600a3d3981f3363d3d373d3d3d363d73", QUANTUM.vaultCode as Hex, "0x5af43d82803e903d91602b57fd5bf3"]))]),
+  ).slice(26)}`;
 
 export function toBase64(b: Uint8Array): string {
   let s = "";
@@ -103,7 +116,9 @@ export function readBlock(meta: unknown): QuantumBlock | null {
   const ok = (x: unknown): x is QuantumSignature =>
     !!x && typeof x === "object" && !!fromBase64((x as QuantumSignature).key, PQ_KEY_BYTES) && !!fromBase64((x as QuantumSignature).sig, PQ_SIG_BYTES);
   if (!ok(b.platform) || (b.creator !== undefined && !ok(b.creator))) return null;
-  return { v: 1, alg: PQ_ALG, issued: b.issued!, platform: b.platform, ...(b.creator ? { creator: b.creator } : {}) };
+  // a vault goes with the key that opens it
+  if (b.vault !== undefined && !(b.creator && typeof b.vault === "string" && /^0x[0-9a-f]{40}$/.test(b.vault))) return null;
+  return { v: 1, alg: PQ_ALG, issued: b.issued!, platform: b.platform, ...(b.creator ? { creator: b.creator } : {}), ...(b.vault ? { vault: b.vault } : {}) };
 }
 
 /** The permit's facts a metadata JSON holds; the rest comes from the chain. */
