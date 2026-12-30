@@ -34,6 +34,7 @@ import { InfoTip } from "./create/InfoTip";
 import { charLen, checkLinks, clip, decimalInput, DESC_MAX, IMAGE_TYPES, isImage, NAME_MAX, percentOf, SYMBOL_MAX, toBps, waitForIndexed } from "./create/lib";
 import { PermitCard } from "./create/PermitCard";
 import { Preview, Road, type PreviewProps } from "./create/Preview";
+import { QuantumLaunchCard, useQuantumLaunch } from "./create/QuantumLaunch";
 import { forgetAddress, mineAddress, type Mined } from "./create/vanity";
 
 // The launch form: one page for both kinds of token. An instant pool goes straight into Uniswap V3 (1% per trade, shared
@@ -43,7 +44,8 @@ import { forgetAddress, mineAddress, type Mined } from "./create/vanity";
 // is approved, the launch permit is signed (by the launchpad always, by the creator's quantum key when they have one)
 // and stored with the metadata, and the factory is called with the link to it. The token's address is known before all
 // that: it is what the permit is signed for. The upgradeable factories (PERMITS) check a signature of ours themselves:
-// the server hands it over with the link.
+// the server hands it over with the link. In a Quantum Launch the creator's fees go to the vault of the creator's key, and
+// the permit names it (create/QuantumLaunch.tsx).
 
 type Form = { name: string; symbol: string; description: string; twitter: string; telegram: string; website: string; buy: string; feeTo: string };
 const EMPTY: Form = { name: "", symbol: "", description: "", twitter: "", telegram: "", website: "", buy: "", feeTo: "" };
@@ -128,8 +130,6 @@ export default function Create() {
   const badSplit = kind === "tax" && !(holdersPct >= 1 && creatorPct >= 0 && burnPct >= 0);
   const taxFacts = kind === "tax" && !badRate && !badSplit ? { buy: toBps(buyPct), sell: toBps(sellPct), dividend: toBps(holdersPct), creator: toBps(creatorPct), burn: 10_000 - toBps(holdersPct) - toBps(creatorPct) } : undefined;
 
-  const feeTo = elsewhere && kind === "v3" ? normalizeAddress(f.feeTo.trim()) : undefined;
-  const badFeeTo = elsewhere && kind === "v3" && !!f.feeTo.trim() && !feeTo;
 
   // the first buy, in the pair's token
   const buyRaw = f.buy && Number(f.buy) > 0 ? toUnits(f.buy, quote.decimals) : 0n;
@@ -164,7 +164,15 @@ export default function Create() {
   // ---------- quantum ----------
   const { key: ownKey } = useQuantumKey(address);
   const walletKey = useWalletKeys(address).data?.key;
-  const signOwn = !!ownKey && ownSign;
+  /** A Quantum Launch is on: its vault, proven to open with the key. */
+  const quantum = useQuantumLaunch(address, kind);
+  const vault = quantum.vault?.address;
+  const signOwn = !!ownKey && (ownSign || !!vault);
+
+  // ---------- where the creator's share goes ----------
+  const other = elsewhere && kind === "v3" && !vault;
+  const feeTo = vault ?? (other ? normalizeAddress(f.feeTo.trim()) : undefined);
+  const badFeeTo = other && !!f.feeTo.trim() && !feeTo;
 
   // ---------- image ----------
   const previewRef = useRef("");
@@ -219,10 +227,11 @@ export default function Create() {
     image: imageUri,
     tax: taxFacts,
     creatorKey: signOwn ? ownKey.fingerprint : undefined,
+    vault,
     issued: 0,
   };
 
-  const missing = [!file && t("an image"), !name && t("a name"), !symbol && t("a ticker"), elsewhere && kind === "v3" && !feeTo && t("the fee wallet")].filter(Boolean) as string[];
+  const missing = [!file && t("an image"), !name && t("a name"), !symbol && t("a ticker"), other && !feeTo && t("the fee wallet")].filter(Boolean) as string[];
   const ready = !missing.length && linksOk && !badRate && !badSplit && !badFeeTo && !!start && terms.open && !short && !feeShort;
 
   // ---------- launch ----------
@@ -235,7 +244,7 @@ export default function Create() {
     return () => void (here.current = false);
   }, []);
   async function store(m: Mined, image: string): Promise<Stored> {
-    const body: LaunchAbout = { kind, creator: m.creator.toLowerCase(), salt: m.salt, pair: quote.address, ...about, image, tax: taxFacts, issued: 0, ...(PERMITS && start ? { config: Number(start.configId), feeTo: feeTo ?? "" } : {}) };
+    const body: LaunchAbout = { kind, creator: m.creator.toLowerCase(), salt: m.salt, pair: quote.address, ...about, image, tax: taxFacts, issued: 0, ...(PERMITS && start ? { config: Number(start.configId), feeTo: feeTo ?? "" } : {}), ...(vault ? { vault } : {}) };
     const key = JSON.stringify([body, signOwn && ownKey?.fingerprint]);
     const last = storedRef.current;
     if (last?.key === key && Date.now() - last.at < 10 * 60_000) return last.out;
@@ -254,7 +263,7 @@ export default function Create() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
-    if (busy) return;
+    if (busy || quantum.busy) return;
     if (!address) return requestConnect();
     if (wrongNetwork) {
       setSwitching(true);
@@ -569,19 +578,28 @@ export default function Create() {
                 <p className="mt-3 text-[13px] leading-relaxed text-muted">
                   {t("Buys pay the fee in {sym} and {c}% of it is yours, for as long as the token trades. Sells pay it in your token, and {c}% of that is burned.", { sym: quote.symbol, c: fmtNum(lp.v3.creatorShareBps / 100) })}
                 </p>
-                <div className="mt-3.5">
-                  <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px]">
-                    <input type="checkbox" className="size-4 accent-accent" checked={elsewhere} onChange={(e) => setElsewhere(e.target.checked)} />
-                    {t("Send my share to another wallet")}
-                  </label>
-                  {elsewhere && (
-                    <div className="rise mt-2.5">
-                      <Field label={t("Fee wallet")} htmlFor="c-fee" error={badFeeTo && t("That is not an address on X Layer")}>
-                        <input id="c-fee" className={cx(inputCls, "num text-[13px]", badFeeTo && badCls)} value={f.feeTo} onChange={set("feeTo")} placeholder="0x…" spellCheck={false} autoComplete="off" />
-                      </Field>
-                    </div>
-                  )}
-                </div>
+                {vault ? (
+                  <p className="mt-3.5 flex items-center gap-2 text-[13px] text-ink">
+                    <ShieldIcon className="size-4 shrink-0 text-accent" />
+                    <span>
+                      {t("Your share goes to your quantum vault")} <span className="num text-[12px]">{shortAddr(vault, 8, 6)}</span>
+                    </span>
+                  </p>
+                ) : (
+                  <div className="mt-3.5">
+                    <label className="inline-flex cursor-pointer items-center gap-2.5 text-[13px]">
+                      <input type="checkbox" className="size-4 accent-accent" checked={elsewhere} onChange={(e) => setElsewhere(e.target.checked)} />
+                      {t("Send my share to another wallet")}
+                    </label>
+                    {elsewhere && (
+                      <div className="rise mt-2.5">
+                        <Field label={t("Fee wallet")} htmlFor="c-fee" error={badFeeTo && t("That is not an address on X Layer")}>
+                          <input id="c-fee" className={cx(inputCls, "num text-[13px]", badFeeTo && badCls)} value={f.feeTo} onChange={set("feeTo")} placeholder="0x…" spellCheck={false} autoComplete="off" />
+                        </Field>
+                      </div>
+                    )}
+                  </div>
+                )}
               </Block>
             ) : (
               <Block n={no()} title={t("Tax and dividends")} aside={t("fixed at launch")}>
@@ -684,7 +702,8 @@ export default function Create() {
                     {t("The signature covers this token's exact address, name, image, links and terms, and holds even against a quantum computer. Anyone can check it, a copy of your token fails. It is free and needs no extra confirmation.")}
                   </p>
                 </div>
-                {ownKey ? (
+                {quantum.offered && <QuantumLaunchCard q={quantum} />}
+                {vault ? null : ownKey ? (
                   <label className={cx("flex cursor-pointer items-start gap-3 rounded-[14px] border px-3.5 py-3 transition", ownSign ? "border-accent/50" : "border-line hover:border-line-2")}>
                     <input type="checkbox" className="mt-0.5 size-4 accent-accent" checked={ownSign} onChange={(e) => setOwnSign(e.target.checked)} />
                     <span className="min-w-0 text-[13px] leading-relaxed text-muted">
@@ -694,7 +713,7 @@ export default function Create() {
                       {!ownSign && walletKey?.fingerprint === ownKey.fingerprint && <span className="mt-1 block text-warn">{t("Your wallet has named this key, so the token's page will say that its signature is missing.")}</span>}
                     </span>
                   </label>
-                ) : (
+                ) : quantum.offered ? null : (
                   <p className="text-[13px] text-muted">
                     {t("You can add your own signature next to ours.")}{" "}
                     <Link to="/quantum#key" className="font-medium text-accent underline underline-offset-4">
@@ -718,7 +737,7 @@ export default function Create() {
               {lp.error && !lp.loaded && <p className="mt-3 border-t border-line pt-3 text-[12.5px] text-warn">{t("Couldn't read the launchpad's terms from the network. Check your connection and reload.")}</p>}
             </section>
 
-            <Button type="submit" size="lg" className="w-full" disabled={busy || switching || (isConnected && !wrongNetwork && (!ready || !lp.loaded))}>
+            <Button type="submit" size="lg" className="w-full" disabled={busy || quantum.busy || switching || (isConnected && !wrongNetwork && (!ready || !lp.loaded))}>
               {busy && <i className="blink size-1.5 rounded-full bg-current" />}
               {label}
             </Button>
@@ -761,6 +780,7 @@ export default function Create() {
           <Road {...shown} />
         </aside>
       </div>
+      {quantum.dialogs}
     </div>
   );
 }
