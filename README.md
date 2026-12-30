@@ -24,7 +24,8 @@ What the vault does not promise: XLaunch's 2-of-3 multisig can still change who 
 | Launchpad, signed launches, public key registry | Before the event (27 December 2026), live on mainnet |
 | Vault contracts, `contracts/src/quantum/XLaunchQuantumVault*.sol` | Drafted on 27 December |
 | Vault factory on mainnet, tests of creator fees going to a vault | During the event, live since 30 December |
-| Creator fees into a vault, withdrawals on the site, the Quantum Launch mark | In progress during the event |
+| Quantum Launch: creator fees into the creator's vault, both signatures naming it, the mark on the token's page | During the event, code done, not on the live site yet |
+| Withdrawals from a vault on the site, checked with a real token | In progress during the event |
 
 The older code was committed here in one go on 30 December 2026, so its commit dates are later than the work. The commit messages say what was written before the event. Part of the contracts is based on earlier MIT-licensed code.
 
