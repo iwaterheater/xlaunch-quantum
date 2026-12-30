@@ -3,26 +3,27 @@ pragma solidity ^0.8.26;
 
 import {Script, console2} from "forge-std/Script.sol";
 
-import {XLaunchQuantumKeys} from "../src/quantum/XLaunchQuantumKeys.sol";
+import {XLaunchQuantumVault} from "../src/quantum/XLaunchQuantumVault.sol";
 import {XLaunchQuantumVaultFactory} from "../src/quantum/XLaunchQuantumVaultFactory.sol";
+import {KnownSignature} from "./KnownSignature.sol";
 
-/// @title Post-quantum vaults and key registry.
+/// @title Post-quantum vaults.
 ///
-/// @notice Two transactions:
+/// @notice One transaction: XLaunchQuantumVaultFactory, which deploys the vault
+///         implementation in its own constructor. No owner, nothing to
+///         configure, and nothing that already exists is touched.
 ///
-///           1. XLaunchQuantumVaultFactory — deploys the vault implementation
-///              in its own constructor. No owner, nothing to configure.
-///           2. XLaunchQuantumKeys — the public list of keys. Its owner may
-///              publish and revoke the PLATFORM's signing keys and nothing else.
+///         NOT the key registry. That one is live since 27 December 2026 at
+///         0xe35171C92d11871FE791535FEB7e3A9e4ddCfc36, and the launch factories
+///         hold its address for good. A second one would be an empty list: a
+///         site pointed at it would call every signature of ours a stranger's.
 ///
-///         Independent of the launch factories: no coin, pool or locker is
-///         touched, and nothing here needs their address.
-///
-/// @dev    Both only make sense on X Layer, where ML-DSA-65 is a precompile.
+/// @dev    Vaults only make sense on X Layer, where ML-DSA-65 is a precompile.
 ///         Anywhere else every signature check answers "no", which would make a
-///         vault a place coins never leave — so the script refuses other chains
-///         and asks the live precompile for an answer before it sends anything.
-///         That question has to go over RPC: Foundry's own EVM does not have
+///         vault a place coins never leave. So before anything is sent the
+///         script shows the live precompile a real signature, which it has to
+///         accept, and the same one with a single bit changed, which it has to
+///         refuse. The questions go over RPC: Foundry's own EVM does not have
 ///         X Layer's precompiles, so asking from inside the script would get
 ///         silence even on the right chain.
 ///
@@ -39,39 +40,50 @@ import {XLaunchQuantumVaultFactory} from "../src/quantum/XLaunchQuantumVaultFact
 ///           forge script script/DeployQuantum.s.sol --rpc-url xlayer \
 ///             --private-key $DEPLOYER_PRIVATE_KEY --broadcast
 ///
-///         QUANTUM_OWNER sets who owns the key registry; the deployer otherwise.
-///
-///         Afterwards the owner publishes the platform's first signing key. Its
-///         signature covers the registry's address, so it can only be made now:
-///           publishPlatformKey(pk, sig, 0, 0x)
-///           sig = ML-DSA-65 over platformKeyDigest(0, keccak256(pk))
+///         The address in a dry run is only a forecast: it hangs on the
+///         sender's next transaction number. Every vault address follows from
+///         it, so give none out before the broadcast has gone through.
 contract DeployQuantum is Script {
     uint256 constant X_LAYER = 196;
 
-    function run() external {
+    function run() external returns (XLaunchQuantumVaultFactory factory) {
         require(block.chainid == X_LAYER, "X Layer mainnet (196) only: ML-DSA-65 is a precompile there");
-        // Empty input: the precompile answers the 32-byte word 0. An address
-        // with nothing at it answers with nothing.
-        bytes memory word = vm.rpc(
-            "eth_call",
-            '[{"to":"0x786c617965720000000000000000000000000100","data":"0x"},"latest"]'
-        );
-        require(word.length == 32, "the ML-DSA-65 precompile does not answer on this RPC");
+
+        bytes memory sig = KnownSignature.signature();
+        require(_accepts(sig), "the ML-DSA-65 precompile does not accept a good signature on this RPC");
+        sig[100] ^= 0x01;
+        require(!_accepts(sig), "the ML-DSA-65 precompile accepts a bad signature on this RPC");
 
         (, address deployer,) = vm.readCallers();
-        address owner = vm.envOr("QUANTUM_OWNER", deployer);
         console2.log("deployer :", deployer);
-        console2.log("owner    :", owner);
 
         vm.startBroadcast();
-        XLaunchQuantumVaultFactory factory = new XLaunchQuantumVaultFactory();
-        XLaunchQuantumKeys keys = new XLaunchQuantumKeys(owner);
+        factory = new XLaunchQuantumVaultFactory();
         vm.stopBroadcast();
 
-        require(keys.owner() == owner, "owner not set");
+        XLaunchQuantumVault vault = XLaunchQuantumVault(payable(factory.VAULT()));
+        require(address(vault).code.length > 0, "no vault implementation");
+        require(vault.FACTORY() == address(factory), "the implementation belongs to another factory");
+        require(vault.keyHash() == bytes32(type(uint256).max), "the implementation is not locked");
+
         console2.log("XLaunchQuantumVaultFactory:", address(factory));
-        console2.log("  vault implementation    :", factory.VAULT());
-        console2.log("XLaunchQuantumKeys        :", address(keys));
-        console2.log("--- put the factory and the keys in v2/src/config/contracts.ts ---");
+        console2.log("  vault implementation    :", address(vault));
+        console2.log("--- after the broadcast: QUANTUM.vaultFactory in v2/src/config/contracts.ts ---");
+        console2.log("--- QUANTUM.keys stays as it is ---");
+    }
+
+    function _accepts(bytes memory sig) private returns (bool) {
+        bytes memory input =
+            abi.encodePacked(KnownSignature.publicKey(), sig, KnownSignature.DIGEST);
+        bytes memory word = vm.rpc(
+            "eth_call",
+            string.concat(
+                '[{"to":"0x786c617965720000000000000000000000000100","data":"',
+                vm.toString(input),
+                '"},"latest"]'
+            )
+        );
+        // Nothing at that address answers with nothing, which is not a yes.
+        return word.length == 32 && abi.decode(word, (uint256)) == 1;
     }
 }
