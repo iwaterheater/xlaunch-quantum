@@ -26,7 +26,8 @@ contract DividendFactoryNext is XLaunchDividendFactory {
     }
 }
 
-contract UpgradeableDividendsForkTest is UpgradeableForkBase, DividendStack {
+/// The new dividend contracts on a fork of mainnet, with everything needed to launch.
+abstract contract UpgradeableDividendsBase is UpgradeableForkBase, DividendStack {
     XLaunchUpgrades upgrades;
     XLaunchDividendFactory dividends;
     XLaunchTaxTokenDeployer coins;
@@ -73,7 +74,9 @@ contract UpgradeableDividendsForkTest is UpgradeableForkBase, DividendStack {
             dividends.launchToken{value: fee}(_params(), config, salt, buy, 0, permit);
         vm.stopPrank();
     }
+}
 
+contract UpgradeableDividendsForkTest is UpgradeableDividendsBase {
     function test_everySettingIsCopied() public view {
         assertEq(dividends.launchConfigCount(), OLD_DIVIDEND_FACTORY.launchConfigCount());
         for (uint256 i; i < dividends.launchConfigCount(); ++i) {

@@ -86,7 +86,8 @@ contract LockerThatTakes is XLaunchLocker {
     }
 }
 
-contract UpgradeablePoolsForkTest is UpgradeableForkBase, PoolStack {
+/// The new pool contracts on a fork of mainnet, with everything needed to launch.
+abstract contract UpgradeablePoolsBase is UpgradeableForkBase, PoolStack {
     Pools s;
     uint256 deadline;
 
@@ -132,7 +133,9 @@ contract UpgradeablePoolsForkTest is UpgradeableForkBase, PoolStack {
         );
         vm.stopPrank();
     }
+}
 
+contract UpgradeablePoolsForkTest is UpgradeablePoolsBase {
     function test_everySettingIsCopied() public view {
         assertEq(s.pools.launchConfigCount(), OLD_POOL_FACTORY.launchConfigCount());
         for (uint256 i; i < s.pools.launchConfigCount(); ++i) {
