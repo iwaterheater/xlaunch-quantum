@@ -6,7 +6,7 @@ Every launch through the new factories needs an ML-DSA-65 (FIPS 204) signature b
 
 ## Quantum Launch: what we built for the Post-Quantum Season
 
-**Demo video (1:40):** https://xlaunch.fun/quantum-launch.mp4
+**Demo video (2:54):** https://xlaunch.fun/quantum-launch.mp4
 
 **Problem.** Creators earn trading fees into the same wallet they connect to every site. One stolen key can take everything.
 
