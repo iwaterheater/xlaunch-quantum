@@ -1,13 +1,14 @@
-import { BaseError, ContractFunctionRevertedError, createPublicClient, fallback, http, parseAbi, type Hex, type PublicClient } from "viem";
+import { BaseError, ContractFunctionRevertedError, parseAbi, type Hex } from "viem";
 import { CONTRACTS, PERMITS, RETIRED, TAX_FACTORIES, V3_FACTORIES } from "@/config/contracts";
-import { PUBLIC_RPC, rpcUrl, xlayer } from "@/config/network";
-import { KEY_REGISTRY } from "@/config/quantum";
+import { KEY_REGISTRY, VAULT_FACTORY } from "@/config/quantum";
 import { apiGet } from "@/lib/api";
+import { lockerAbi } from "@/lib/chain/abis";
+import { publicChain as chain } from "@/lib/chain/client";
 import type { LaunchKind } from "@/lib/chain/launch";
-import { quantumKeysAbi } from "./abi";
+import { quantumKeysAbi, quantumVaultFactoryAbi } from "./abi";
 import { verify } from "./mldsa";
 import { verifyOnChain } from "./precompile";
-import { fingerprintOf, fromBase64, metaFacts, permitText, PQ_KEY_BYTES, PQ_SIG_BYTES, readBlock, type PermitFacts, type QuantumBlock, type QuantumSignature } from "./statement";
+import { fingerprintOf, fromBase64, metaFacts, permitText, PQ_KEY_BYTES, PQ_SIG_BYTES, readBlock, type PermitFacts, type QuantumBlock, type QuantumSignature, vaultAddressOf } from "./statement";
 import type { WalletKeys } from "./keys";
 
 // Checks a token's launch signature from scratch, in this browser, without taking anyone's word for it:
@@ -17,10 +18,11 @@ import type { WalletKeys } from "./keys";
 //     fit it (ML-DSA-65, computed here);
 //  4. X Layer's built-in verifier is asked the same;
 //  5. the key that signed is one of the launchpad's;
-//  6. and the creator's own key, when they signed too.
+//  6. the creator's own key, when they signed too;
+//  7. and in a Quantum Launch, that the creator's fees go to the vault of that key.
 
-export type StepId = "factory" | "file" | "signature" | "network" | "key" | "creator";
-export const STEPS: readonly StepId[] = ["factory", "file", "signature", "network", "key", "creator"];
+export type StepId = "factory" | "file" | "signature" | "network" | "key" | "creator" | "vault";
+export const STEPS: readonly StepId[] = ["factory", "file", "signature", "network", "key", "creator", "vault"];
 
 /** ok: holds. bad: does not. note: nothing wrong, but nothing proven either. */
 export type StepState = "ok" | "bad" | "note";
@@ -51,6 +53,8 @@ export interface Check {
   block?: QuantumBlock;
   platformKey?: Hex;
   creatorKey?: Hex;
+  /** Where the creator's fees go now, once a Quantum Launch's vault was looked up. */
+  feesTo?: string;
   /** When the launchpad started using the key that signed. */
   keySince?: number;
   verdict?: Verdict;
@@ -93,15 +97,6 @@ const launchedTax = parseAbi([
   "struct Launched { address creator; address curve; address pairToken; address distributor; address pair; uint256 launchConfigId; }",
   "function getLaunchedToken(address token) view returns (Launched)",
 ]);
-
-let node: PublicClient | undefined;
-/** X Layer's public node; our proxy only when it doesn't answer. */
-const chain = () =>
-  (node ??= createPublicClient({
-    chain: xlayer,
-    transport: fallback([http(PUBLIC_RPC, { timeout: 10_000, retryCount: 1 }), http(rpcUrl(), { timeout: 15_000 })]),
-    batch: { multicall: { wait: 4 } },
-  }) as PublicClient);
 
 /** The SHA-256 a content id stands for, when it names the plain bytes ("bafkrei…"); null for the other kinds. */
 export function cidHash(cid: string): Uint8Array | null {
@@ -213,10 +208,10 @@ export async function checkToken(address: string, report: (c: Check) => void): P
       read("name"),
       read("symbol"),
       tax
-        ? chain().readContract({ address: from, abi: launchedTax, functionName: "getLaunchedToken", args: [token] }).then((x) => ({ creator: x.creator, pair: x.pairToken }))
+        ? chain().readContract({ address: from, abi: launchedTax, functionName: "getLaunchedToken", args: [token] }).then((x) => ({ creator: x.creator, pair: x.pairToken, position: 0n }))
         : chain()
             .readContract({ address: from, abi: launchedV3, functionName: "getLaunchedToken", args: [token] })
-            .then((x) => ({ creator: x.deployer, pair: x.pairToken })),
+            .then((x) => ({ creator: x.deployer, pair: x.pairToken, position: x.positionId })),
       tax ? Promise.all([rate("buyTaxBps"), rate("sellTaxBps"), rate("dividendBps"), rate("creatorBps"), rate("burnBps")]) : undefined,
     ]),
   );
@@ -259,6 +254,7 @@ export async function checkToken(address: string, report: (c: Check) => void): P
     ...metaFacts(meta),
     tax: rates && { buy: rates[0], sell: rates[1], dividend: rates[2], creator: rates[3], burn: rates[4] },
     creatorKey: c.creatorKey,
+    vault: block.vault,
     issued: block.issued,
   };
   c.text = permitText(facts);
@@ -297,6 +293,19 @@ export async function checkToken(address: string, report: (c: Check) => void): P
   else if (!own) end("creator", then ? "bad" : "note", then ? "missing" : "none");
   else if (!then) end("creator", "note", "unnamed");
   else end("creator", then.fingerprint === c.creatorKey ? "ok" : "bad", then.fingerprint === c.creatorKey ? "named" : "other");
+  if (!block.vault || !c.creatorKey) return close("genuine");
+
+  // 7. the vault: made for the creator's key, by our own sum and by the factory's, and still where the fees go
+  begin("vault");
+  const [of, to] = await ask(
+    Promise.all([
+      VAULT_FACTORY ? chain().readContract({ address: VAULT_FACTORY, abi: quantumVaultFactoryAbi, functionName: "vaultOf", args: [c.creatorKey] }) : undefined,
+      from === CONTRACTS.factory ? chain().readContract({ address: CONTRACTS.locker, abi: lockerAbi, functionName: "rewardRecipient", args: [launched.position] }) : undefined,
+    ]),
+  );
+  c.feesTo = to?.toLowerCase();
+  if (block.vault !== vaultAddressOf(c.creatorKey) || block.vault !== of?.[0].toLowerCase()) end("vault", "bad", "stranger");
+  else end("vault", c.feesTo === block.vault ? "ok" : "bad", c.feesTo === block.vault ? "fees" : "moved");
   return close("genuine");
 }
 

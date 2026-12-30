@@ -31,8 +31,9 @@ function Mark({ state }: { state: StepState | "wait" | "next" }) {
 
 const MOOD: Record<Mood, string> = { good: "text-accent", plain: "text-ink", warn: "text-warn", bad: "text-down" };
 
-/** Which steps a finished check never got to are left out: nothing is claimed about them. */
-const shown = (c: Check): StepId[] => (c.verdict ? STEPS.filter((s) => c.steps[s]) : [...STEPS]);
+/** Which steps a finished check never got to are left out: nothing is claimed about them. The vault is a step only once
+ *  the token's file names one. */
+const shown = (c: Check): StepId[] => STEPS.filter((s) => (c.verdict ? c.steps[s] : s !== "vault" || c.block?.vault));
 
 export function Checker({ check, error, onRetry }: { check: Check; error: string; onRetry: () => void }) {
   const t = useT();

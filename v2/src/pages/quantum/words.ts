@@ -14,6 +14,7 @@ export const stepName = (t: T, id: StepId): string =>
     network: t("X Layer's own opinion"),
     key: t("Whose key it is"),
     creator: t("The creator's own key"),
+    vault: t("Where the creator's fees go"),
   })[id];
 
 export function stepWords(t: T, id: StepId, s: Step, c: Check): { title: string; text: string } {
@@ -73,6 +74,12 @@ export function stepWords(t: T, id: StepId, s: Step, c: Check): { title: string;
       return { title: t("The creator's key wasn't looked up"), text: t("Which key their wallet has named is out of reach right now.") };
     case "creator:none":
       return { title: t("The creator has no quantum key"), text: t("That is fine: {brand}'s signature covers the launch either way.", { brand }) };
+    case "vault:fees":
+      return { title: t("The fees go to the creator's vault"), text: t("{a} was made for the key that signed, both signatures name it, and the locker pays it right now.", { a: shortAddr(c.block!.vault!, 8, 6) }) };
+    case "vault:moved":
+      return { title: t("The fees no longer go to the vault"), text: t("The launch was signed with {a}, but the locker now pays {b}.", { a: shortAddr(c.block!.vault!), b: c.feesTo ? shortAddr(c.feesTo) : "—" }) };
+    case "vault:stranger":
+      return { title: t("Not the creator's vault"), text: t("The vault the launch names was not made for the key that signed it.") };
   }
   return { title: stepName(t, id), text: "" };
 }
@@ -87,7 +94,11 @@ export function verdictWords(t: T, c: Check): { mood: Mood; title: string; text:
     case "genuine":
       return c.steps.creator?.state === "bad"
         ? { mood: "warn", title: t("Genuine launch, but not by the creator's key"), text: t("{name} was launched on {brand} and nothing about it was changed. Who launched it is the question.", { name, brand }) }
-        : { mood: "good", title: t("Genuine"), text: t("{name} was launched on {brand}, and nothing about it was changed since.", { name, brand }) };
+        : c.steps.vault?.state === "bad"
+          ? { mood: "warn", title: t("Genuine, but the fees moved"), text: t("{name} was launched on {brand} as a Quantum Launch, and nothing about it was changed. Its creator's fees no longer go to the vault.", { name, brand }) }
+          : c.steps.vault
+            ? { mood: "good", title: t("Genuine Quantum Launch"), text: t("{name} was launched on {brand}, signed by its creator's own key, and that key's vault gets the creator's fees.", { name, brand }) }
+            : { mood: "good", title: t("Genuine"), text: t("{name} was launched on {brand}, and nothing about it was changed since.", { name, brand }) };
     case "unsigned":
       return { mood: "plain", title: t("Ours, but not signed"), text: t("{name} was launched on {brand}. It just carries no signature to check.", { name, brand }) };
     case "altered":
