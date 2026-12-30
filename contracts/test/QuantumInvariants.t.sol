@@ -110,6 +110,121 @@ contract QuantumVaultInvariants is QuantumBase {
     }
 }
 
+/**
+ * The same vault with a guardian and a clock that runs. The key may only change
+ * hands when the guardian asked for exactly that key, the whole wait has passed
+ * and the old key has signed nothing since. And whoever has the key can always
+ * use it.
+ */
+contract QuantumRecoveryInvariants is QuantumBase {
+    XLaunchQuantumVaultFactory factory;
+    XLaunchQuantumVault vault;
+    address guardian = makeAddr("guardian");
+    uint256 holder = 1;
+    uint256 batches = 1;
+    uint256 proposed;
+    uint256 since;
+    uint256 recovered;
+    string breach;
+
+    function setUp() public {
+        vm.warp(1_798_400_000);
+        _installVerifier();
+        factory = new XLaunchQuantumVaultFactory();
+        vault = XLaunchQuantumVault(payable(factory.create(keccak256(_pk(holder)))));
+        vm.deal(address(vault), 10 ether);
+        _run(vault, _pk(holder), _one(address(vault), 0, abi.encodeCall(vault.setGuardian, (guardian, 7 days))));
+
+        targetContract(address(this));
+        bytes4[] memory mine = new bytes4[](5);
+        mine[0] = this.wait_.selector;
+        mine[1] = this.propose.selector;
+        mine[2] = this.takeBack.selector;
+        mine[3] = this.sign.selector;
+        mine[4] = this.finish.selector;
+        targetSelector(FuzzSelector(address(this), mine));
+    }
+
+    function wait_(uint256 time) public {
+        vm.warp(vm.getBlockTimestamp() + bound(time, 1 hours, 5 days));
+    }
+
+    function propose(uint256 seed) public {
+        seed = bound(seed, 1, 5);
+        vm.prank(guardian);
+        try vault.startRecovery(keccak256(_pk(seed))) {
+            if (seed == holder) breach = "the vault's own key was proposed";
+            (proposed, since) = (seed, vm.getBlockTimestamp());
+        } catch {
+            if (seed != holder) breach = "the guardian was refused";
+        }
+    }
+
+    function takeBack() public {
+        vm.prank(guardian);
+        try vault.cancelRecovery() {
+            proposed = 0;
+        } catch {}
+    }
+
+    /// An empty batch, which is all the key has to do.
+    function sign() public {
+        uint256 until = vm.getBlockTimestamp();
+        bytes memory pk = _pk(holder);
+        bytes memory sig = _sign(pk, vault.digestOf(_none(), vault.nonce(), until));
+        try vault.execute(_none(), until, pk, sig) {
+            ++batches;
+            proposed = 0;
+        } catch {
+            breach = "the key was locked out";
+        }
+    }
+
+    /// Anybody, with any key that signs its own proof.
+    function finish(uint256 seed, bool right) public {
+        seed = right && proposed != 0 ? proposed : bound(seed, 1, 5);
+        bytes memory next = _pk(seed);
+        bytes memory proof = _sign(next, vault.keyProofDigest(keccak256(next)));
+        bool due = proposed != 0 && seed == proposed && vm.getBlockTimestamp() >= since + 7 days;
+        try vault.finishRecovery(next, proof) {
+            if (!due) breach = "a key took over that should not have";
+            (holder, proposed) = (seed, 0);
+            ++recovered;
+        } catch {
+            if (due) breach = "the recovery did not go through";
+        }
+    }
+
+    /// The steps above do get as far as a recovery, so the rule is not empty.
+    function test_theStepsReachARecovery() public {
+        propose(2);
+        wait_(5 days);
+        finish(2, true);
+        assertEq(recovered, 0);
+        wait_(5 days);
+        finish(2, true);
+        assertEq(recovered, 1);
+        sign();
+        propose(3);
+        wait_(5 days);
+        sign();
+        wait_(5 days);
+        finish(3, false);
+        assertEq(recovered, 1);
+        invariant_theKeyChangesOnlyAfterTheWait();
+    }
+
+    /// forge-config: default.invariant.runs = 40
+    /// forge-config: default.invariant.depth = 60
+    function invariant_theKeyChangesOnlyAfterTheWait() public view {
+        assertEq(breach, "");
+        assertEq(vault.keyHash(), keccak256(_pk(holder)));
+        assertEq(vault.nonce(), batches);
+        assertEq(vault.guardian(), guardian);
+        assertEq(address(vault).balance, 10 ether);
+    }
+}
+
 /// The same for the lists: no stranger can add to the platform's, or touch a
 /// wallet's, or take the contract.
 contract QuantumKeysInvariants is QuantumBase {
