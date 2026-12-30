@@ -2,6 +2,9 @@
 src = "src"
 out = "out"
 libs = ["lib"]
+# The list in remappings.txt and no other: it goes into the code's fingerprint, so
+# a line Foundry added on its own would make other code than what is on chain.
+auto_detect_remappings = false
 solc_version = "0.8.26"
 optimizer = true
 optimizer_runs = 1000000
