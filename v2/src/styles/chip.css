@@ -1,0 +1,125 @@
+/* ------------------------------------------------------------------------------------------------
+   Pieces drawn like the hero's processor and its board: the mark, the icons (components/ChipIcons.tsx) and the
+   podium of the top traders (components/ChipPodium.tsx).
+   ------------------------------------------------------------------------------------------------ */
+
+/* the mark: the exhaust flickers, and the rocket lifts when its link is pointed at */
+.xl-mark-body {
+  transition: transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.xl-mark [data-part^="jet"] {
+  animation: xl-jet 2.6s ease-in-out infinite;
+}
+.xl-mark [data-part="jetM"] {
+  animation-delay: -0.9s;
+}
+.xl-mark [data-part="jetR"] {
+  animation-delay: -1.7s;
+}
+.xl-mark-still [data-part^="jet"] {
+  animation: none;
+}
+a:hover .xl-mark:not(.xl-mark-still) .xl-mark-body {
+  transform: translate(26px, -44px);
+}
+a:hover .xl-mark:not(.xl-mark-still) [data-part^="jet"] {
+  fill: var(--accent);
+  animation-duration: 0.5s;
+}
+@keyframes xl-jet {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+/* icons: lime traces (the stroke is the svg's gradient), vias as rings on the page colour, white pads that glow */
+.chip-icon {
+  filter: drop-shadow(0 0 6px color-mix(in oklab, var(--accent) 30%, transparent));
+  transition: filter 0.4s;
+}
+.chip-icon .chip-icon-hot {
+  stroke: var(--accent-2);
+  stroke-width: 1.9;
+}
+.chip-icon .chip-icon-via {
+  fill: var(--panel);
+}
+.chip-icon .chip-icon-pad {
+  fill: var(--ink);
+  stroke: none;
+  filter: drop-shadow(0 0 3px var(--ink));
+}
+.chip-icon .chip-icon-dot {
+  fill: var(--accent-2);
+  stroke: none;
+}
+.group:hover .chip-icon {
+  filter: drop-shadow(0 0 10px color-mix(in oklab, var(--accent) 55%, transparent));
+}
+
+/* the small chip an icon sits on: a dark package, a lit edge on top, silver pins down both sides */
+.chip-icon-tile {
+  background: linear-gradient(180deg, #1c1c1e, #0d0d0e);
+  border: 1px solid color-mix(in oklab, var(--accent) 35%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 6px 18px -10px var(--accent);
+}
+.chip-icon-tile::before,
+.chip-icon-tile::after {
+  content: "";
+  position: absolute;
+  top: 9px;
+  bottom: 9px;
+  width: 4px;
+  background: repeating-linear-gradient(180deg, #b9bcb6 0 2px, transparent 2px 6px);
+}
+.chip-icon-tile::before {
+  left: -4px;
+}
+.chip-icon-tile::after {
+  right: -4px;
+}
+
+/* the podium: each place a processor seen from the front, above: a silver lid, a black body with cooling fins
+   and its place in lime lettering, a dark substrate with its pins */
+.chip-lid {
+  clip-path: polygon(4% 0, 96% 0, 100% 100%, 0 100%);
+  background: linear-gradient(180deg, #f4f5f3, #c6c9c3 55%, #979a94);
+}
+.chip-body {
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.075) 0 2px, transparent 2px 7px) top / 100% 22% no-repeat,
+    linear-gradient(180deg, #1b1b1d, #0c0c0d 55%, #070708);
+  border-inline: 1px solid rgba(255, 255, 255, 0.07);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    inset 0 -24px 36px -24px color-mix(in oklab, var(--accent) 35%, transparent);
+}
+.chip-lime {
+  color: transparent;
+  background: linear-gradient(180deg, #e2ffa0, #a4de20 48%, #6b9c0c);
+  -webkit-background-clip: text;
+  background-clip: text;
+  filter: drop-shadow(0 0 14px rgba(164, 222, 32, 0.4));
+}
+.chip-silver {
+  color: transparent;
+  background: linear-gradient(180deg, #f4f5f3, #b3b6b0 60%, #7b7e78);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.chip-pins {
+  margin-inline: -3%;
+  border-radius: 0 0 3px 3px;
+  background:
+    repeating-linear-gradient(90deg, #d5d8d2 0 3px, #6b6e68 3px 4px, transparent 4px 10px) center / calc(100% - 12px) 100% no-repeat,
+    linear-gradient(180deg, #232523, #0f100f);
+  box-shadow: 0 10px 24px -8px color-mix(in oklab, var(--accent) 45%, transparent);
+}
+.chip-trace-run {
+  animation: chip-trace-run 3.2s linear infinite;
+}
+@keyframes chip-trace-run {
+  to {
+    stroke-dashoffset: -150;
+  }
+}

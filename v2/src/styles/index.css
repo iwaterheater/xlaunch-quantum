@@ -1,0 +1,501 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
+@import "./tags.css";
+@import "./chip.css";
+
+/* ------------------------------------------------------------------------------------------------
+   XLaunch's look: lime on near-black, plates of glass and brushed metal over a field of small squares, tight bold
+   Inter for words and JetBrains Mono for numbers. There is one theme, dark: lime this loud has no honest light twin.
+   Lime means "yes": an action, a gain, live. White is for words, gold for a graduated coin, red for a loss.
+   ------------------------------------------------------------------------------------------------ */
+
+:root {
+  --bg: #0a0a0a;
+  --bg-2: #0f100f;
+  --panel: #1a1b1a;
+  --panel-2: #242524;
+  --line: rgba(248, 249, 248, 0.09);
+  --line-2: rgba(248, 249, 248, 0.17);
+  --ink: #f8f9f8;
+  --muted: #a1a39f;
+  --subtle: #757773;
+  --accent: #a4de20;
+  --accent-2: #c9f465;
+  --accent-ink: #0c1101;
+  --accent-soft: rgba(164, 222, 32, 0.11);
+  --gold: #ffd23f;
+  --gold-soft: rgba(255, 210, 63, 0.12);
+  --up: #a4de20;
+  --down: #ff5f45;
+  /* candles and buy/sell marks on price charts */
+  --bull: #a4de20;
+  --bear: #ff5f45;
+  /* the one colour of the small charts on coin cards */
+  --spark: #a4de20;
+  --warn: #ffab3d;
+  --glass: rgba(20, 21, 20, 0.78);
+  --lattice-dot: rgba(248, 249, 248, 0.045);
+
+  /* the main buttons: lime under a strip of light */
+  --grad: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0) 56%), linear-gradient(#a4de20, #a4de20);
+  --grad-ink: #0c1101;
+  --grad-text: linear-gradient(180deg, #d3f97a 0%, #a4de20 62%, #8cc414 100%);
+  /* three steps of it, for a row of choices */
+  --grad-1: #d3f97a;
+  --grad-2: #a4de20;
+  --grad-3: #5f9d12;
+  --grad-glow: rgba(164, 222, 32, 0.55);
+
+  /* a pane: lit from above, dense at the foot */
+  --panel-radius: 12px;
+  --panel-fill: linear-gradient(180deg, rgba(248, 249, 248, 0.062) 0%, rgba(248, 249, 248, 0.022) 42%, rgba(248, 249, 248, 0.008) 100%), var(--panel);
+  --panel-border: rgba(248, 249, 248, 0.1);
+  --panel-shadow: inset 0 1px 0 rgba(248, 249, 248, 0.13), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 1px 2px rgba(0, 0, 0, 0.45), 0 10px 24px -8px rgba(0, 0, 0, 0.5);
+  --frame-line: linear-gradient(135deg, rgba(248, 249, 248, 0.5), rgba(164, 222, 32, 0.45) 38%, rgba(248, 249, 248, 0.08) 72%, rgba(164, 222, 32, 0.3));
+  --frame-glow: rgba(164, 222, 32, 0.075);
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-bg-2: var(--bg-2);
+  --color-panel: var(--panel);
+  --color-panel-2: var(--panel-2);
+  --color-line: var(--line);
+  --color-line-2: var(--line-2);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-subtle: var(--subtle);
+  --color-accent: var(--accent);
+  --color-accent-2: var(--accent-2);
+  --color-accent-ink: var(--accent-ink);
+  --color-accent-soft: var(--accent-soft);
+  --color-grad-ink: var(--grad-ink);
+  --color-grad-1: var(--grad-1);
+  --color-grad-2: var(--grad-2);
+  --color-grad-3: var(--grad-3);
+  --color-gold: var(--gold);
+  --color-gold-soft: var(--gold-soft);
+  --color-up: var(--up);
+  --color-down: var(--down);
+  --color-bull: var(--bull);
+  --color-bear: var(--bear);
+  --color-warn: var(--warn);
+  --color-glass: var(--glass);
+
+  --font-display: "Inter Variable", system-ui, sans-serif;
+  --font-sans: "Inter Variable", system-ui, -apple-system, "Segoe UI", "Pretendard", "Apple SD Gothic Neo", "PingFang SC", "Hiragino Sans",
+    "Noto Sans CJK KR", sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, "SF Mono", Menlo, monospace;
+
+  --ease-out-quint: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* ---------- base ---------- */
+html {
+  background: var(--bg);
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  scroll-behavior: smooth;
+}
+body {
+  margin: 0;
+  min-height: 100dvh;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+}
+/* Korean breaks between words, not inside them; Japanese headlines between phrases, where the browser can. */
+:lang(ko) {
+  word-break: keep-all;
+  overflow-wrap: break-word;
+}
+:lang(ja) :is(h1, h2, h3, .display) {
+  word-break: auto-phrase;
+}
+::selection {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+/* Element defaults go in the base layer: unlayered, they would beat every utility (a link's text-muted, an img's
+   hidden, a pill's rounded-full while focused). */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 6px;
+  }
+  a {
+    color: inherit;
+    text-decoration: none;
+  }
+  button {
+    cursor: pointer;
+  }
+  img {
+    display: block;
+  }
+}
+
+/* ---------- type ---------- */
+@utility display {
+  font-family: var(--font-display);
+  font-weight: 650;
+  letter-spacing: -0.038em;
+  line-height: 1.04;
+  text-wrap: balance;
+}
+/* The word a headline lands on */
+@utility text-grad {
+  background-image: var(--grad-text);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+@utility bg-grad {
+  background-image: var(--grad);
+}
+/* A mono, uppercase caption: section eyebrows, table headers, panel titles */
+@utility label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 500;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+@utility num {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.025em;
+}
+/* Hash-like strings: addresses, tx hashes, key fragments */
+@utility hex {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--subtle);
+  letter-spacing: 0;
+}
+
+/* ---------- surfaces ---------- */
+/* A pane: everything that holds content. */
+@utility panel {
+  background: var(--panel-fill);
+  border: 1px solid var(--panel-border);
+  border-radius: var(--panel-radius);
+  box-shadow: var(--panel-shadow);
+}
+/* menus, dialogs and toasts float: a deeper drop under them */
+.panel:is(.absolute, .fixed) {
+  --panel: #1f201f;
+  --panel-shadow: inset 0 1px 0 rgba(248, 249, 248, 0.16), inset 0 -1px 0 rgba(0, 0, 0, 0.5), 0 24px 60px -12px rgba(0, 0, 0, 0.85);
+}
+
+/* Cast metal, for the few big plates: lit from a direction, brushed, a hard edge and a bevel. Put .metal on a .panel;
+   `data-sheen` lets the light follow the pointer (lib/sheen.ts). */
+@utility metal {
+  position: relative;
+  isolation: isolate;
+  background: radial-gradient(circle at 72% 30%, rgba(164, 222, 32, 0.05), transparent 26%), linear-gradient(145deg, #303332 0%, #151716 20%, #212423 52%, #0d0f0f 100%);
+  border: 1px solid #4b4f4d;
+  box-shadow:
+    0 0 0 1px #050606,
+    inset 0 1px 0 rgba(255, 255, 255, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.9),
+    inset 0 0 26px rgba(0, 0, 0, 0.3),
+    0 1px 2px rgba(0, 0, 0, 0.5),
+    0 10px 22px rgba(0, 0, 0, 0.4),
+    0 28px 60px rgba(0, 0, 0, 0.5);
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background:
+      radial-gradient(120% 120% at var(--gx, 22%) var(--gy, 0%), rgba(248, 249, 248, 0.1) 0%, rgba(248, 249, 248, 0.03) 34%, transparent 62%),
+      repeating-linear-gradient(113deg, rgba(255, 255, 255, 0.045) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(7deg, rgba(0, 0, 0, 0.12) 0 1px, transparent 1px 5px);
+    pointer-events: none;
+  }
+}
+
+/* The bar over the page: denser than a pane, it rides above what scrolls under it, and its rim is lit where the pointer
+   is. */
+.glass-bar {
+  position: relative;
+  isolation: isolate;
+  background: linear-gradient(180deg, rgba(248, 249, 248, 0.075), rgba(248, 249, 248, 0.022)), rgba(24, 25, 24, 0.84);
+  -webkit-backdrop-filter: blur(18px) saturate(1.5);
+  backdrop-filter: blur(18px) saturate(1.5);
+  box-shadow:
+    inset 0 0 0 1px rgba(248, 249, 248, 0.09),
+    inset 0 1px 0 rgba(248, 249, 248, 0.15),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.45),
+    0 16px 44px -14px rgba(0, 0, 0, 0.85);
+}
+.glass-bar::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(260px 120px at var(--gx, 22%) var(--gy, 0%), rgba(201, 244, 101, 0.75), rgba(248, 249, 248, 0.1) 60%, transparent 85%);
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  pointer-events: none;
+}
+
+/* The framed panel: a lit rim that runs white to lime round the box, and a faint lime light falling from its top
+   edge. Put .frame on a .panel. */
+@utility frame {
+  position: relative;
+  isolation: isolate;
+  border-color: transparent;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 1px;
+    border-radius: inherit;
+    background: var(--frame-line);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+    z-index: 1;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: radial-gradient(120% 50% at 50% 0%, var(--frame-glow), transparent 72%);
+    pointer-events: none;
+    z-index: -1;
+  }
+}
+
+/* Text that sits on the page rather than on a panel: the ground's squares fade out behind it. */
+@utility keepout {
+  position: relative;
+  isolation: isolate;
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -12px -20px;
+    z-index: -1;
+    border-radius: 24px;
+    background: color-mix(in srgb, var(--bg) 86%, transparent);
+    box-shadow: 0 0 36px 22px color-mix(in srgb, var(--bg) 86%, transparent);
+    pointer-events: none;
+  }
+}
+
+/* A field of small squares, the ground's pattern in small: behind empty states and drawings */
+@utility bg-lattice {
+  background-size: 13px 13px;
+  background-image: conic-gradient(from 90deg at 4px 4px, transparent 270deg, var(--lattice-dot) 0);
+}
+@utility fade-y {
+  mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 82%, transparent);
+}
+
+/* A hairline with a dashed rhythm, like a technical drawing */
+@utility rule-dash {
+  background-image: linear-gradient(to right, var(--line-2) 50%, transparent 50%);
+  background-size: 8px 1px;
+  background-repeat: repeat-x;
+  height: 1px;
+}
+
+/* The page's ground (components/Ground.tsx): shading over the squares, pooled where the content runs, and two faint
+   lime blooms from the sides. */
+.ground-shade {
+  background:
+    radial-gradient(70% 52% at 50% 42%, rgba(10, 10, 10, 0.66) 0%, rgba(10, 10, 10, 0.34) 58%, transparent 88%),
+    radial-gradient(140% 110% at 50% 45%, transparent 55%, rgba(10, 10, 10, 0.5) 82%, rgba(10, 10, 10, 0.8) 100%),
+    radial-gradient(46% 55% at -6% 38%, rgba(164, 222, 32, 0.075) 0%, rgba(164, 222, 32, 0.028) 45%, transparent 72%),
+    radial-gradient(40% 45% at 104% 12%, rgba(164, 222, 32, 0.045) 0%, transparent 70%);
+}
+
+/* ---------- motion ---------- */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes blink {
+  50% {
+    opacity: 0.25;
+  }
+}
+@keyframes scan {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+  to {
+    background-position: 200% 0;
+  }
+}
+@utility rise {
+  animation: rise 0.9s var(--ease-out-quint) both;
+}
+@utility blink {
+  animation: blink 1.4s steps(2, jump-none) infinite;
+}
+@utility skeleton {
+  background: linear-gradient(90deg, var(--panel-2) 25%, var(--line) 50%, var(--panel-2) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+  border-radius: 8px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Scrollbars that belong to the style (in the base layer, so the no-scrollbar utility wins) */
+@layer base {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--line-2) transparent;
+  }
+}
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+@keyframes tape {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/* The burned share's flame in the token header (Header.tsx BurnFlame): three layers flicker out of step, embers
+   rise off the tip. Still for people who turn motion off. */
+.xl-flame {
+  position: relative;
+  display: inline-block;
+  width: 11px;
+  height: 14px;
+  flex: none;
+}
+.xl-flame svg {
+  position: absolute;
+  inset: 0;
+  overflow: visible;
+  filter: drop-shadow(0 0 3px rgb(255 110 30 / 0.55));
+}
+.xl-flame .f-outer,
+.xl-flame .f-mid,
+.xl-flame .f-core {
+  transform-box: fill-box;
+  transform-origin: 50% 100%;
+}
+.xl-flame .f-outer {
+  animation: xl-flicker 1.7s ease-in-out infinite;
+}
+.xl-flame .f-mid {
+  animation: xl-flicker 1.15s ease-in-out infinite reverse;
+}
+.xl-flame .f-core {
+  animation: xl-flicker 0.8s ease-in-out infinite;
+}
+.xl-flame .ember {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  width: 2px;
+  height: 2px;
+  border-radius: 50%;
+  background: #ffc24a;
+  box-shadow: 0 0 3px #ff8a1f;
+  opacity: 0;
+  animation: xl-ember 1.9s ease-out infinite;
+}
+.xl-flame .ember:nth-of-type(2) {
+  margin-left: -4px;
+  animation-delay: 0.65s;
+  --dx: -3px;
+}
+.xl-flame .ember:nth-of-type(3) {
+  margin-left: 2px;
+  animation-delay: 1.3s;
+  --dx: 3px;
+}
+@keyframes xl-flicker {
+  0%,
+  100% {
+    transform: scale(1, 1) skewX(0deg);
+  }
+  25% {
+    transform: scale(0.95, 1.07) skewX(-3deg);
+  }
+  50% {
+    transform: scale(1.04, 0.94) skewX(2deg);
+  }
+  75% {
+    transform: scale(0.98, 1.04) skewX(-1deg);
+  }
+}
+@keyframes xl-ember {
+  0% {
+    transform: translate(0, 0) scale(1);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(var(--dx, 1px), -11px) scale(0.3);
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xl-flame *,
+  .xl-flame .ember {
+    animation: none !important;
+  }
+  .xl-flame .ember {
+    display: none;
+  }
+}
