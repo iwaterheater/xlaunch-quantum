@@ -6,7 +6,7 @@ import { explorerUrl, NETWORK } from "@/config/network";
 import { V3_FEE_BPS } from "@/config/contracts";
 import { ApiError, useFeeClaims, useMoney, useProfile } from "@/lib/api";
 import { isAddress } from "@/lib/chain/address";
-import { dateTime, fmtCoin, fmtNum, fullDateTime } from "@/lib/format";
+import { dateTime, fmtCoin, fmtNum, fullDateTime, shortAddr } from "@/lib/format";
 import { useT } from "@/lib/i18n";
 import { tokenQuote } from "@/lib/quote";
 import { errMessage } from "@/lib/session";
@@ -96,6 +96,7 @@ function FeesPage({ tk }: { tk: TokenFull }) {
   const sym = cleanSymbol(tk.symbol);
   const recipient = tk.creator_fee_recipient?.toLowerCase() || "";
   const creator = tk.creator.toLowerCase();
+  const vault = !!recipient && recipient === tk.vault;
   const claims = fees.data?.claims ?? [];
   const auto = tk.kind === "tax";
   const share = auto ? (tk.tax?.creator_bps ?? 0) : tk.creator_share_bps;
@@ -197,8 +198,8 @@ function FeesPage({ tk }: { tk: TokenFull }) {
       {recipient && share > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[12px] border border-line px-4 py-3 text-[13px]">
           <span className="label text-[10px]">{t("Fee wallet")}</span>
-          <Wallet address={recipient} />
-          <Badge tone={recipient === creator ? "muted" : "gold"}>{recipient === creator ? t("Creator's own wallet") : t("Set by the creator")}</Badge>
+          {vault ? <Copy text={recipient}>{shortAddr(recipient, 8, 6)}</Copy> : <Wallet address={recipient} />}
+          <Badge tone={vault ? "accent" : recipient === creator ? "muted" : "gold"}>{vault ? t("The creator's quantum vault") : recipient === creator ? t("Creator's own wallet") : t("Set by the creator")}</Badge>
           {recipient !== creator && (
             <span className="inline-flex min-w-0 items-center gap-1.5 text-muted">
               {t("Launched by")} <Wallet address={creator} />

@@ -122,6 +122,43 @@ function QuantumBadge({ tk }: { tk: TokenFull }) {
   );
 }
 
+/** Whether the creator's fees go to the vault both launch signatures name. */
+const inVault = (tk: TokenFull) => !!tk.vault && tk.vault === tk.creator_fee_recipient;
+
+/** A Quantum Launch: signed by the creator's own key as well, with the creator's fees going to that key's vault. */
+function QuantumLaunchBadge({ tk }: { tk: TokenFull }) {
+  const t = useT();
+  const facts = [
+    t("Signed by {brand} with ML-DSA-65.", { brand: BRAND }),
+    t("Signed by its creator's own quantum key."),
+    t("The creator's fees go to vault {a}, which opens with that key and not with the wallet.", { a: shortAddr(tk.vault!) }),
+  ];
+  return (
+    <HoverInfo
+      width={300}
+      trigger={
+        <span className="inline-flex h-[22px] items-center gap-1 rounded-full bg-accent pr-2.5 pl-1.5 text-[11.5px] font-semibold whitespace-nowrap text-bg">
+          <ShieldIcon className="size-3.5" />
+          Quantum Launch
+        </span>
+      }
+    >
+      <span className="block space-y-1.5">
+        {facts.map((x) => (
+          <span key={x} className="flex gap-2 text-ink">
+            <i className="mt-[6px] size-1.5 shrink-0 rounded-[1.5px] bg-accent" />
+            {x}
+          </span>
+        ))}
+      </span>
+      <span className="mt-2 block border-t border-line pt-2 text-muted">{t("It proves who launched the token and where the fees go. It says nothing about the price.")}</span>
+      <Link to={`/quantum?token=${tk.address}`} className="mt-2 block font-medium text-accent hover:underline">
+        {t("Check it yourself")} →
+      </Link>
+    </HoverInfo>
+  );
+}
+
 /** The creator has a quantum key and this launch does not carry its signature: whoever launched it had the wallet, and
  *  perhaps only the wallet. */
 function MissingKeyBadge({ tk }: { tk: TokenFull }) {
@@ -270,17 +307,18 @@ function Fees({ tk }: { tk: TokenFull }) {
 function FeesTo({ tk }: { tk: TokenFull }) {
   const t = useT();
   const to = tk.creator_fee_recipient;
-  const { data: rp } = useProfile(to);
+  const vault = inVault(tk);
+  const { data: rp } = useProfile(vault ? undefined : to);
   return (
     <Link
       to={`/token/${tk.address}/fees`}
       title={t("Who gets this token's creator fees. Opens the fee page.")}
-      className="inline-flex min-w-0 items-center gap-1.5 rounded-[6px] border border-line px-2 py-0.5 hover:border-line-2 hover:text-ink"
+      className="inline-flex max-w-full min-w-0 flex-wrap items-center gap-x-1.5 rounded-[6px] border border-line px-2 py-0.5 hover:border-line-2 hover:text-ink"
     >
       <span className="shrink-0">{t("Fees to")}</span>
-      <Avatar src={rp?.avatar} address={to} size={16} />
-      <span className={cx("min-w-0 truncate", !rp?.name && "hex")}>{rp?.name || shortAddr(to)}</span>
-      {to !== tk.creator && <span className="shrink-0 text-warn">{t("not the creator")}</span>}
+      {vault ? <ShieldIcon className="size-3.5 shrink-0 text-accent" /> : <Avatar src={rp?.avatar} address={to} size={16} />}
+      <span className={cx("min-w-0 truncate", (vault || !rp?.name) && "hex")}>{(!vault && rp?.name) || shortAddr(to)}</span>
+      {vault ? <span className="shrink-0 text-accent">{t("the creator's vault")}</span> : to !== tk.creator && <span className="shrink-0 text-warn">{t("not the creator")}</span>}
       <span className="shrink-0">→</span>
     </Link>
   );
@@ -326,7 +364,7 @@ export function TokenHeader({ tk }: { tk: TokenFull }) {
             <StateBadge graduated={tk.graduated} venue={tk.venue} />
             {!tk.graduated && <span className="num text-[11.5px] text-accent">{(p * 100).toFixed(1)}%</span>}
             {tk.kind === "tax" && <Badge tone="accent">{t("Dividends")}</Badge>}
-            {!!tk.quantum && <QuantumBadge tk={tk} />}
+            {inVault(tk) ? <QuantumLaunchBadge tk={tk} /> : !!tk.quantum && <QuantumBadge tk={tk} />}
             {tk.key_expected && tk.quantum !== 2 && <MissingKeyBadge tk={tk} />}
             {tk.address === PLATFORM_TOKEN && <PlatformBadge />}
             {tk.og && <OgBadge later={Math.max(1, (tk.same_name ?? 2) - 1)} />}

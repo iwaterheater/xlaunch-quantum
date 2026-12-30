@@ -14,7 +14,8 @@ import type { TokenFull } from "./types";
 // Creator fees of a V3 coin: its pool keeps the 1% trading fee until somebody calls the locker's collect(positionId).
 // That one call pays the creator's share to the fee wallet in the pair's token (native OKB on the OKB pair), burns the
 // same share of the fees taken in the coin and sends the rest to the platform. Anybody may call it and the money only
-// ever goes to the fee wallet, so the button is shown to that wallet. A dividend coin pays its creator inside every
+// ever goes to the fee wallet, so the button is shown to that wallet, and to the creator when the fees go to the vault of
+// their quantum key. A dividend coin pays its creator inside every
 // trade: nothing waits and there is nothing to claim.
 
 export function ClaimFees({ tk, fees }: { tk: TokenFull; fees: FeeClaims | undefined }) {
@@ -36,13 +37,14 @@ export function ClaimFees({ tk, fees }: { tk: TokenFull; fees: FeeClaims | undef
         </Button>
       </div>
     );
-  if (address !== recipient) return null;
+  const vault = !!tk.vault && recipient === tk.vault && address === tk.creator;
+  if (address !== recipient && !vault) return null;
 
   const claim = () =>
     run({
       title: t("Claiming fees"),
       tx: { to: tk.locker, data: encodeFunctionData({ abi: lockerAbi, functionName: "collect", args: [BigInt(tk.position_id)] }) },
-      done: t("Claimed about {a} to your wallet.", { a: `${amount} (${money(fees?.unclaimed ?? 0)})` }),
+      done: vault ? t("Claimed about {a} into your vault.", { a: `${amount} (${money(fees?.unclaimed ?? 0)})` }) : t("Claimed about {a} to your wallet.", { a: `${amount} (${money(fees?.unclaimed ?? 0)})` }),
     });
 
   return (
@@ -52,6 +54,7 @@ export function ClaimFees({ tk, fees }: { tk: TokenFull; fees: FeeClaims | undef
           <div className="label">{t("Your unclaimed fees")}</div>
           <div className="display num mt-1 text-[26px] leading-none">{money(fees?.unclaimed ?? 0)}</div>
           <div className="num mt-1 text-[12px] text-muted">{amount}</div>
+          {vault && <div className="mt-1 text-[12px] text-accent">{t("They go to your quantum vault")}</div>}
         </div>
         <Button onClick={claim} disabled={busy || (!wrongNetwork && !(waiting > 0))}>
           {busy ? t("Claiming…") : wrongNetwork ? t("Switch to {chain}", { chain: NETWORK.name }) : waiting > 0 ? t("Claim {a}", { a: amount }) : t("Nothing to claim")}

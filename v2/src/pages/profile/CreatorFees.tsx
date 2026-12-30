@@ -54,7 +54,7 @@ export function CreatorFees({ fees, owner, expanded }: { fees: Fees; owner: bool
       const ok = await run({
         title: jobs.length > 1 ? t("Claiming fees, {i} of {n}", { i: i + 1, n: jobs.length }) : t("Claiming fees"),
         tx: { to: job.locker, data: collectManyData(job.rows.map((x) => x.position_id)) },
-        done: t("Claimed about {a} to your wallet.", { a: money(sum) }),
+        done: job.rows.some((x) => x.vault) ? t("Claimed about {a}. What goes to your vault is in the vault.", { a: money(sum) }) : t("Claimed about {a} to your wallet.", { a: money(sum) }),
       });
       if (!ok) return;
     }
@@ -153,9 +153,11 @@ function Row({ x, busy, onClaim }: { x: CreatorFeeRow; busy: boolean; onClaim?: 
   const note = !x.mine
     ? // launched here, but the payout went to somebody else: the creator chose so, or a community took it over
       t("Paid to {w}", { w: shortAddr(x.creator_fee_recipient) })
-    : x.auto
-      ? t("Paid as it trades")
-      : null;
+    : x.vault
+      ? t("Goes to a quantum vault")
+      : x.auto
+        ? t("Paid as it trades")
+        : null;
   return (
     <div className={cx(rowGrid, "relative border-t border-line py-3 transition-colors hover:bg-panel-2", !x.mine && "opacity-60")}>
       <Link to={`/token/${x.address}/fees`} aria-label={x.name} className="absolute inset-0" />
