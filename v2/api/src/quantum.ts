@@ -20,6 +20,7 @@ import {
   readBlock,
   toBase64,
   utf8,
+  vaultAddressOf,
   type PermitFacts,
   type QuantumSignature,
 } from "../../src/lib/pq/statement.ts";
@@ -56,13 +57,16 @@ export function verifies(key: string, sig: string, text: string): boolean {
 }
 
 /** What the signatures in a launched token's metadata are worth, against what its contract says: 0 nothing, 1 the
- *  launchpad's holds, 2 the creator's own key signed too. */
-export function permitMark(token: string, meta: unknown): 0 | 1 | 2 {
+ *  launchpad's holds, 2 the creator's own key signed too. `vault` is set for a Quantum Launch: both signed, and the text
+ *  sends the creator's fees to the vault made for the creator's key. */
+export function permitMark(token: string, meta: unknown): { mark: 0 | 1 | 2; vault: string } {
+  const none = (mark: 0 | 1) => ({ mark, vault: "" });
   const t = tokenByAddress(token);
   const b = readBlock(meta);
-  if (!t || !b) return 0;
+  if (!t || !b) return none(0);
   const ours = fromBase64(b.platform.key, PQ_KEY_BYTES)!;
-  if (!get("SELECT 1 FROM pq_keys WHERE fingerprint = ?", fingerprintOf(ours))) return 0;
+  if (!get("SELECT 1 FROM pq_keys WHERE fingerprint = ?", fingerprintOf(ours))) return none(0);
+  const creatorKey = b.creator && fingerprintOf(fromBase64(b.creator.key, PQ_KEY_BYTES)!);
   const text = permitText({
     token: t.address,
     creator: t.creator,
@@ -72,11 +76,13 @@ export function permitMark(token: string, meta: unknown): 0 | 1 | 2 {
     symbol: t.symbol,
     ...metaFacts(meta),
     tax: t.kind === "tax" ? { buy: t.buy_tax_bps, sell: t.sell_tax_bps, dividend: t.dividend_bps, creator: t.creator_bps, burn: t.burn_bps } : undefined,
-    creatorKey: b.creator && fingerprintOf(fromBase64(b.creator.key, PQ_KEY_BYTES)!),
+    creatorKey,
+    vault: b.vault,
     issued: b.issued,
   });
-  if (!verifies(b.platform.key, b.platform.sig, text)) return 0;
-  return b.creator && verifies(b.creator.key, b.creator.sig, text) ? 2 : 1;
+  if (!verifies(b.platform.key, b.platform.sig, text)) return none(0);
+  if (!b.creator || !verifies(b.creator.key, b.creator.sig, text)) return none(1);
+  return { mark: 2, vault: b.vault && t.kind === "v3" && b.vault === vaultAddressOf(creatorKey!) ? b.vault : "" };
 }
 
 // ---------------------------------------------------------------------------------------------- people's keys

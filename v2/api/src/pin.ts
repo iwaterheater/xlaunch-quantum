@@ -13,7 +13,7 @@ import { tokenAddress } from "../../src/lib/chain/launch.ts";
 import { dividendDigest, MIN_DIVIDEND_BALANCE, PERMIT_S, poolDigest, SWAP_THRESHOLD, type LaunchPermit } from "../../src/lib/chain/permit.ts";
 import { PERMITS, ZERO, type Hex } from "../../src/config/contracts.ts";
 import { cleanLink } from "../../src/lib/links.ts";
-import { fingerprintOf, fromBase64, permitText, PQ_ALG, PQ_KEY_BYTES, type PermitFacts, type QuantumBlock, type QuantumSignature } from "../../src/lib/pq/statement.ts";
+import { fingerprintOf, fromBase64, permitText, PQ_ALG, PQ_KEY_BYTES, vaultAddressOf, type PermitFacts, type QuantumBlock, type QuantumSignature } from "../../src/lib/pq/statement.ts";
 import { ourOrigin, CONFIG } from "./config.ts";
 import { Buckets, clientIp, rateKey } from "./guard.ts";
 import { addr, HttpError, readBody, route, tooMany, type Req } from "./http.ts";
@@ -165,8 +165,17 @@ route("POST", "/api/ipfs", async (r) => {
     const key = fromBase64(own.key, PQ_KEY_BYTES);
     if (!key) throw new HttpError(400, "bad quantum key", "quantum");
     f.creatorKey = fingerprintOf(key);
+    // A Quantum Launch: the vault goes into the text both keys sign, so it has to be the one made for this very key, and
+    // the fees have to go there. What the factory then checks on chain covers the same address.
+    if (b.vault) {
+      f.vault = addr(b.vault);
+      if (f.kind !== "v3") throw new HttpError(400, "a dividend token can't name a vault at launch", "quantum");
+      if (f.vault !== vaultAddressOf(f.creatorKey as Hex) || f.vault !== addr(b.feeTo)) throw new HttpError(400, "that is not the vault of this key", "quantum");
+      // the signatures would not be kept
+      if (inline()) throw new HttpError(503, "a Quantum Launch needs file storage, which is not set up on this server", "pinning");
+    }
     if (!verifies(own.key!, String(own.sig), permitText(f))) throw new HttpError(400, "the quantum signature does not match this launch", "quantum");
-  }
+  } else if (b.vault) throw new HttpError(400, "a vault goes with the signature of its key", "quantum");
   const about: Record<string, unknown> = { name: f.name, symbol: f.symbol, description: f.description, image: f.image, twitter: f.twitter, telegram: f.telegram, website: f.website };
   // Written into the transaction itself, the signatures would cost more gas than the launch: they need pinning.
   if (inline()) {
@@ -179,6 +188,7 @@ route("POST", "/api/ipfs", async (r) => {
     issued: f.issued,
     platform: signPermit(f),
     ...(own ? { creator: { key: own.key!, sig: own.sig! } } : {}),
+    ...(f.vault ? { vault: f.vault } : {}),
   } satisfies QuantumBlock;
   const data = Buffer.from(JSON.stringify(about));
   const cid = await pin(data, "application/json", "metadata.json");

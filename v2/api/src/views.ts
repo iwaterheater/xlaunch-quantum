@@ -63,6 +63,7 @@ export interface TokenRow {
   rewards_paid_native: number;
   hidden: number;
   quantum: number;
+  vault: string;
 }
 
 export interface TradeRow {
@@ -263,6 +264,8 @@ export function tokenOut(r: TokenRow, st: TStat | undefined = tokenStats().get(r
     hidden: !!r.hidden,
     /** Post-quantum signatures on its launch: 0 none, 1 the launchpad's, 2 the creator's own key too. */
     quantum: Math.max(0, r.quantum),
+    /** A Quantum Launch: the creator's vault both signatures name for the creator's fees; else "". */
+    vault: r.vault,
     rewards_paid: r.rewards_paid,
     burned: r.burned,
     // Over the whole supply, burned coins included, as DexScreener and the explorers count it.

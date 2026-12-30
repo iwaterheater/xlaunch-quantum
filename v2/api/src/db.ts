@@ -46,6 +46,8 @@ CREATE TABLE IF NOT EXISTS tokens (
   -- the post-quantum signatures on that metadata (quantum.ts): -1 found, not checked yet; 0 none that hold; 1 the
   -- launchpad's; 2 the launchpad's and the creator's own
   quantum INTEGER NOT NULL DEFAULT 0,
+  -- a Quantum Launch: the vault of the creator's key, which both signatures name for the creator's fees
+  vault TEXT NOT NULL DEFAULT '',
 
   -- read once from the contracts (0 = not read yet)
   facts INTEGER NOT NULL DEFAULT 0,
@@ -177,6 +179,7 @@ CREATE TABLE IF NOT EXISTS notes (owner TEXT NOT NULL, target TEXT NOT NULL, nam
 // Columns added after the first version: a database made before them gets them here.
 const columns = (table: string) => new Set((db.prepare(`SELECT name FROM pragma_table_info('${table}')`).all() as { name: string }[]).map((c) => c.name));
 if (!columns("tokens").has("quantum")) db.exec("ALTER TABLE tokens ADD COLUMN quantum INTEGER NOT NULL DEFAULT 0");
+if (!columns("tokens").has("vault")) db.exec("ALTER TABLE tokens ADD COLUMN vault TEXT NOT NULL DEFAULT ''");
 
 type Row = Record<string, unknown>;
 const cache = new Map<string, ReturnType<DatabaseSync["prepare"]>>();

@@ -68,7 +68,8 @@ async function checkSignatures(): Promise<number> {
   const due = all<{ address: string; metadata_uri: string }>("SELECT address, metadata_uri FROM tokens WHERE quantum = -1 AND (kind = 'v3' OR facts = 1) LIMIT 8");
   for (const t of due) {
     try {
-      run("UPDATE tokens SET quantum = ? WHERE address = ?", permitMark(t.address, await load(t.metadata_uri)), t.address);
+      const { mark, vault } = permitMark(t.address, await load(t.metadata_uri));
+      run("UPDATE tokens SET quantum = ?, vault = ? WHERE address = ?", mark, vault, t.address);
       for (const l of listeners) l(t.address);
     } catch (e) {
       // the file fell out of the disk cache and no gateway has it right now: later

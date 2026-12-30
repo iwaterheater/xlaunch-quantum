@@ -467,7 +467,9 @@ async function creatorFees(a: string) {
       pool_fee_bps: t.kind === "v3" ? V3_FEE_BPS : 0,
       creator_fee_recipient: t.recipient,
       /** Whether the fees are this wallet's (it launched the coin, but somebody else may have taken it over). */
-      mine: t.recipient === a,
+      mine: t.recipient === a || (t.creator === a && !!t.vault && t.recipient === t.vault),
+      /** They go to the quantum vault of whoever launched it. */
+      vault: !!t.vault && t.recipient === t.vault,
       position_id: t.position_id,
       locker: t.locker,
       hidden: !!t.hidden,
