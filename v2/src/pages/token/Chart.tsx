@@ -273,7 +273,8 @@ function ChartView({
     [bars, mult],
   );
   const top = scaled.reduce((m, b) => (b.high > m ? b.high : m), 0);
-  const minMove = top > 0 ? Math.max(1e-18, 10 ** (Math.floor(Math.log10(top)) - 6)) : 1e-8;
+  // No finer than 1e-16: the chart library throws on steps below that, and the whole page goes with it.
+  const minMove = top > 0 ? Math.max(1e-16, 10 ** (Math.floor(Math.log10(top)) - 6)) : 1e-8;
   const ath = useMemo(() => {
     let m = 0;
     for (const b of bars) if (b.high > m) m = b.high;
