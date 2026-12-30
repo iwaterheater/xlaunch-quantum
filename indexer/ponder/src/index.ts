@@ -35,6 +35,16 @@ import {
 //     Transfer     -> holder (authoritative balance source)
 // =============================================================================
 
+/**
+ * Attaches a handler to a contract and to the same one of the upgradeable
+ * factories, which ponder.config.ts watches as "<name>New" once they are set.
+ */
+const on = ((name: `${string}:${string}`, handler: never) => {
+  const attach = ponder.on.bind(ponder) as (n: string, h: never) => void;
+  attach(name, handler);
+  if (process.env.UPGRADEABLE_START_BLOCK) attach(name.replace(":", "New:"), handler);
+}) as unknown as typeof ponder.on;
+
 const ZERO = "0x0000000000000000000000000000000000000000";
 
 function lc(addr: string): string {
@@ -412,7 +422,7 @@ async function applyTransfer(
 // V3Factory — direct-to-DEX launches
 // -----------------------------------------------------------------------------
 
-ponder.on("V3Factory:TokenDeployed", async ({ event, context }) => {
+on("V3Factory:TokenDeployed", async ({ event, context }) => {
   const id = lc(event.args.token);
   const pairToken = lc(event.args.pairToken);
   const meta = await readPairMeta(context.client, pairToken);
@@ -463,7 +473,7 @@ ponder.on("V3Factory:TokenDeployed", async ({ event, context }) => {
     .onConflictDoNothing();
 });
 
-ponder.on("V3Factory:TokenLaunched", async ({ event, context }) => {
+on("V3Factory:TokenLaunched", async ({ event, context }) => {
   const tokenId = lc(event.args.token);
   const poolAddr = lc(event.args.pool);
   const pairToken = lc(event.args.pairToken);
@@ -560,7 +570,7 @@ ponder.on("V3Factory:TokenLaunched", async ({ event, context }) => {
 // V3Pool — swaps on direct-launch pools
 // -----------------------------------------------------------------------------
 
-ponder.on("V3Pool:Swap", async ({ event, context }) => {
+on("V3Pool:Swap", async ({ event, context }) => {
   const poolAddr = lc(event.log.address);
   const poolRow = await context.db.find(pool, { id: poolAddr });
   if (!poolRow) return; // pool not tracked (should not happen for indexed pools)
@@ -664,7 +674,7 @@ ponder.on("V3Pool:Swap", async ({ event, context }) => {
 // V3Locker — permanent LP locker for direct launches
 // -----------------------------------------------------------------------------
 
-ponder.on("V3Locker:Registered", async ({ event, context }) => {
+on("V3Locker:Registered", async ({ event, context }) => {
   const tokenId = lc(event.args.meme);
   const existing = await context.db.find(token, { id: tokenId });
   if (existing) {
@@ -675,7 +685,7 @@ ponder.on("V3Locker:Registered", async ({ event, context }) => {
   }
 });
 
-ponder.on("V3Locker:RewardRecipientChanged", async ({ event, context }) => {
+on("V3Locker:RewardRecipientChanged", async ({ event, context }) => {
   const tokenId = lc(event.args.meme);
   const existing = await context.db.find(token, { id: tokenId });
   if (existing) {
@@ -685,7 +695,7 @@ ponder.on("V3Locker:RewardRecipientChanged", async ({ event, context }) => {
   }
 });
 
-ponder.on("V3Locker:FeesCollected", async ({ event, context }) => {
+on("V3Locker:FeesCollected", async ({ event, context }) => {
   const tokenId = lc(event.args.meme);
   const a = event.args;
   // `totalPair`/`creatorPair` (renamed from totalEth/creatorEth when the locker
@@ -748,7 +758,7 @@ ponder.on("V3Locker:FeesCollected", async ({ event, context }) => {
 // ERC20 clones — Transfer drives holder balances (authoritative)
 // -----------------------------------------------------------------------------
 
-ponder.on("V3Token:Transfer", async ({ event, context }) => {
+on("V3Token:Transfer", async ({ event, context }) => {
   await applyTransfer(
     context.db,
     event.log.address,
@@ -770,7 +780,7 @@ ponder.on("V3Token:Transfer", async ({ event, context }) => {
 // =============================================================================
 
 
-ponder.on("TaxFactory:TokenLaunched", async ({ event, context }) => {
+on("TaxFactory:TokenLaunched", async ({ event, context }) => {
   const id = lc(event.args.token);
   const curveAddr = lc(event.args.curve);
   const pairToken = lc(event.args.pairToken);
@@ -1030,7 +1040,7 @@ async function recordCurveTrade(
   );
 }
 
-ponder.on("TaxCurve:Bought", async ({ event, context }) => {
+on("TaxCurve:Bought", async ({ event, context }) => {
   await recordCurveTrade(
     event,
     context,
@@ -1042,7 +1052,7 @@ ponder.on("TaxCurve:Bought", async ({ event, context }) => {
   );
 });
 
-ponder.on("TaxCurve:Sold", async ({ event, context }) => {
+on("TaxCurve:Sold", async ({ event, context }) => {
   await recordCurveTrade(
     event,
     context,
@@ -1062,7 +1072,7 @@ ponder.on("TaxCurve:Sold", async ({ event, context }) => {
  * found through a contract that was itself found through an event, and the
  * indexer cannot subscribe to that.
  */
-ponder.on("TaxFactory:Graduated", async ({ event, context }) => {
+on("TaxFactory:Graduated", async ({ event, context }) => {
   const tokenId = lc(event.args.token);
   const pairAddr = lc(event.args.pair);
   const existing = await context.db.find(token, { id: tokenId });
@@ -1091,7 +1101,7 @@ ponder.on("TaxFactory:Graduated", async ({ event, context }) => {
  * V2 reports a swap as four amounts rather than V3's signed deltas, so which
  * way the trade went is read from which side had an input, not from a sign.
  */
-ponder.on("TaxPair:Swap", async ({ event, context }) => {
+on("TaxPair:Swap", async ({ event, context }) => {
   const pairAddr = lc(event.log.address);
   const poolRow = await context.db.find(pool, { id: pairAddr });
   if (!poolRow) return;
@@ -1144,7 +1154,7 @@ ponder.on("TaxPair:Swap", async ({ event, context }) => {
 });
 
 /** Holder balances, same as the V3 coins. */
-ponder.on("TaxToken:Transfer", async ({ event, context }) => {
+on("TaxToken:Transfer", async ({ event, context }) => {
   await applyTransfer(
     context.db,
     event.log.address,

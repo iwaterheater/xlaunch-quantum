@@ -71,6 +71,34 @@ function addressList(value: string | undefined): `0x${string}`[] {
 const EXTRA_FACTORY_ADDRESSES = addressList(process.env.EXTRA_FACTORY_ADDRESSES);
 const EXTRA_LOCKER_ADDRESSES = addressList(process.env.EXTRA_LOCKER_ADDRESSES);
 
+/**
+ * The upgradeable factories and their locker, watched as contracts of their own
+ * ("V3FactoryNew" and so on, see below) and not as further entries in the lists
+ * above. A list has one start block, and X Layer's public nodes answer for 100
+ * blocks at a time: from FACTORY_START_BLOCK that is over 120,000 requests per
+ * event to look for contracts that did not exist yet. Their events are the same,
+ * so src/index.ts runs the same handlers for them.
+ *
+ * All four or none. The addresses are proxies: replacing the code changes
+ * nothing here.
+ */
+const NEW = {
+  factory: process.env.UPGRADEABLE_POOL_FACTORY as `0x${string}`,
+  locker: process.env.UPGRADEABLE_LOCKER as `0x${string}`,
+  dividends: process.env.UPGRADEABLE_DIVIDEND_FACTORY as `0x${string}`,
+  startBlock: Number(process.env.UPGRADEABLE_START_BLOCK || 0),
+};
+const NEW_ADDRESSES = [NEW.factory, NEW.locker, NEW.dividends];
+const HAS_NEW = NEW_ADDRESSES.some(Boolean) || NEW.startBlock > 0;
+if (
+  HAS_NEW &&
+  !(NEW.startBlock > 0 && NEW_ADDRESSES.every((a) => /^0x[0-9a-fA-F]{40}$/.test(a ?? "")))
+) {
+  throw new Error(
+    "UPGRADEABLE_POOL_FACTORY, UPGRADEABLE_LOCKER, UPGRADEABLE_DIVIDEND_FACTORY and UPGRADEABLE_START_BLOCK go together",
+  );
+}
+
 const FACTORY_ADDRESSES = [
   FACTORY_ADDRESS,
   ...(FACTORY_V2_ADDRESS ? [FACTORY_V2_ADDRESS] : []),
@@ -152,6 +180,78 @@ const RPC_POOL = RPC_URLS.flatMap((u) =>
  * trusting it.
  */
 const WS_URL = process.env.PONDER_WS_URL_196;
+
+/** The upgradeable stack, see NEW above. */
+const newContracts = {
+  TaxFactoryNew: {
+    chain: "xlayer",
+    abi: xLaunchTaxFactoryAbi,
+    address: NEW.dividends,
+    startBlock: NEW.startBlock,
+  },
+  TaxCurveNew: {
+    chain: "xlayer",
+    abi: xLaunchCurveAbi,
+    address: factory({
+      address: NEW.dividends,
+      event: getAbiItem({ abi: xLaunchTaxFactoryAbi, name: "TokenLaunched" }),
+      parameter: "curve",
+    }),
+    startBlock: NEW.startBlock,
+  },
+  TaxTokenNew: {
+    chain: "xlayer",
+    abi: xLaunchTaxTokenAbi,
+    address: factory({
+      address: NEW.dividends,
+      event: getAbiItem({ abi: xLaunchTaxFactoryAbi, name: "TokenLaunched" }),
+      parameter: "token",
+    }),
+    startBlock: NEW.startBlock,
+  },
+  TaxPairNew: {
+    chain: "xlayer",
+    abi: UniswapV2PairAbi,
+    address: factory({
+      address: NEW.dividends,
+      event: getAbiItem({ abi: xLaunchTaxFactoryAbi, name: "Graduated" }),
+      parameter: "pair",
+    }),
+    startBlock: NEW.startBlock,
+  },
+  V3FactoryNew: {
+    chain: "xlayer",
+    abi: XLaunchV3FactoryAbi,
+    address: NEW.factory,
+    startBlock: NEW.startBlock,
+  },
+  V3LockerNew: {
+    chain: "xlayer",
+    abi: XLaunchV3LockerAbi,
+    address: NEW.locker,
+    startBlock: NEW.startBlock,
+  },
+  V3TokenNew: {
+    chain: "xlayer",
+    abi: XLaunchV3TokenAbi,
+    address: factory({
+      address: NEW.factory,
+      event: getAbiItem({ abi: XLaunchV3FactoryAbi, name: "TokenDeployed" }),
+      parameter: "token",
+    }),
+    startBlock: NEW.startBlock,
+  },
+  V3PoolNew: {
+    chain: "xlayer",
+    abi: UniswapV3PoolAbi,
+    address: factory({
+      address: NEW.factory,
+      event: getAbiItem({ abi: XLaunchV3FactoryAbi, name: "TokenLaunched" }),
+      parameter: "pool",
+    }),
+    startBlock: NEW.startBlock,
+  },
+} as const;
 
 export default createConfig({
   chains: {
@@ -255,5 +355,6 @@ export default createConfig({
       }),
       startBlock: FACTORY_START_BLOCK,
     },
+    ...((HAS_NEW ? newContracts : {}) as typeof newContracts),
   },
 });
