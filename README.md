@@ -51,7 +51,7 @@ cd contracts
 forge test --match-path 'test/Quantum*.t.sol'
 ```
 
-Foundry has no ML-DSA-65 precompile, so these tests use a stand-in for it.
+Foundry has no ML-DSA-65 precompile, so these tests use a stand-in for it. One of them, `QuantumPrecompileForkTest`, asks the real precompile on mainnet: it has to accept a real signature and refuse five spoiled ones. `QuantumLimits.t.sol` lists what the vault does not protect from.
 
 **The website** (Node.js 22):
 
