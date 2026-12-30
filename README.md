@@ -4,7 +4,7 @@
 
 Every launch through the new factories needs an ML-DSA-65 (FIPS 204) signature by the platform. The factory checks it on chain through X Layer's precompile at `0x786C617965720000000000000000000000000100`.
 
-## Quantum Launch: what we are building for the Post-Quantum Season
+## Quantum Launch: what we built for the Post-Quantum Season
 
 **Problem.** Creators earn trading fees into the same wallet they connect to every site. One stolen key can take everything.
 
@@ -24,8 +24,8 @@ What the vault does not promise: XLaunch's 2-of-3 multisig can still change who 
 | Launchpad, signed launches, public key registry | Before the event (27 December 2026), live on mainnet |
 | Vault contracts, `contracts/src/quantum/XLaunchQuantumVault*.sol` | Drafted on 27 December |
 | Vault factory on mainnet, tests of creator fees going to a vault | During the event, live since 30 December |
-| Quantum Launch: creator fees into the creator's vault, both signatures naming it, the mark on the token's page | During the event, code done, not on the live site yet |
-| Creator fees shown, collected and withdrawn on the vault's page | During the event, code done, checked on a fork of mainnet; not used with a real token yet |
+| Quantum Launch: creator fees into the creator's vault, both signatures naming it, the mark on the token's page | During the event, on [xlaunch.fun/create](https://xlaunch.fun/create) since 30 December |
+| Creator fees shown, collected and withdrawn on the vault's page | During the event, on [xlaunch.fun/quantum](https://xlaunch.fun/quantum#vault) since 30 December. Checked on a fork of mainnet; no real token has used it yet |
 
 The older code was committed here in one go on 30 December 2026, so its commit dates are later than the work. The commit messages say what was written before the event. Part of the contracts is based on earlier MIT-licensed code.
 
