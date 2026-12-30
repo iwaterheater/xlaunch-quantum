@@ -1812,5 +1812,8 @@ const dict: Record<string, string> = {
   "The creator's fees go to vault {a}, which opens with that key and not with the wallet.": "クリエイター手数料は金庫{a}に入ります。開けられるのはウォレットではなくその鍵です。",
   "It proves who launched the token and where the fees go. It says nothing about the price.": "誰がトークンをローンチし、手数料がどこに入るかを証明します。価格については何も示しません。",
   "the creator's vault": "クリエイターの金庫",
+  "Your creator fees waiting in the pools": "プールに残っているクリエイター手数料",
+  "Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.": "コントラクトはまだ作成されていません。ここで鍵が最初に署名した操作と同じトランザクションで作成されます。",
+  "Fees that went to your vault are taken out on the Quantum page": "金庫に入った手数料は「耐量子」ページで引き出せます",
 };
 export default dict;

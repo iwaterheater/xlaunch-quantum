@@ -20,10 +20,10 @@ type Fees = User["creatorFees"];
 /** Positions one transaction collects at most, to stay far from the block's gas limit. */
 const BATCH = 20;
 
-const waits = (x: CreatorFeeRow) => x.mine && !x.auto && x.unclaimed_native > 0;
+export const waits = (x: CreatorFeeRow) => x.mine && !x.auto && x.unclaimed_native > 0;
 
 /** The transactions that collect these tokens: by locker, twenty positions each. */
-function batches(rows: CreatorFeeRow[]) {
+export function batches(rows: CreatorFeeRow[]) {
   const by = new Map<string, CreatorFeeRow[]>();
   for (const x of rows) by.set(x.locker, [...(by.get(x.locker) ?? []), x]);
   return [...by].flatMap(([locker, list]) => Array.from({ length: Math.ceil(list.length / BATCH) }, (_, i) => ({ locker, rows: list.slice(i * BATCH, (i + 1) * BATCH) })));
@@ -75,6 +75,11 @@ export function CreatorFees({ fees, owner, expanded }: { fees: Fees; owner: bool
         )}
       </div>
       <TxLine status={status} />
+      {owner && tokens.some((x) => x.vault && x.mine) && (
+        <Link to="/quantum#vault" className="mt-2 inline-block text-[13px] text-accent hover:underline">
+          {t("Fees that went to your vault are taken out on the Quantum page")} →
+        </Link>
+      )}
 
       <div className="mt-4 grid grid-cols-3 gap-2">
         {[

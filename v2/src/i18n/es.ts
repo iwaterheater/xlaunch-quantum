@@ -1812,5 +1812,8 @@ const dict: Record<string, string> = {
   "The creator's fees go to vault {a}, which opens with that key and not with the wallet.": "Las comisiones del creador van a la bóveda {a}, que se abre con esa clave y no con la wallet.",
   "It proves who launched the token and where the fees go. It says nothing about the price.": "Demuestra quién lanzó el token y a dónde van las comisiones. No dice nada sobre el precio.",
   "the creator's vault": "la bóveda del creador",
+  "Your creator fees waiting in the pools": "Tus comisiones de creador, esperando en los pools",
+  "Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.": "Su contrato aún no existe. Se crea con lo primero que firme tu clave aquí, en la misma transacción.",
+  "Fees that went to your vault are taken out on the Quantum page": "Las comisiones que fueron a tu bóveda se retiran en la página Cuántica",
 };
 export default dict;

@@ -1812,5 +1812,8 @@ const dict: Record<string, string> = {
   "The creator's fees go to vault {a}, which opens with that key and not with the wallet.": "创建者费用进入金库 {a}，它由该密钥而非钱包打开。",
   "It proves who launched the token and where the fees go. It says nothing about the price.": "它证明代币由谁发射以及费用去向，但不说明价格如何。",
   "the creator's vault": "创建者的金库",
+  "Your creator fees waiting in the pools": "你的创作者费用，仍在池中等待领取",
+  "Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.": "它的合约尚未创建。你的密钥在这里签署的第一个操作会在同一笔交易中创建它。",
+  "Fees that went to your vault are taken out on the Quantum page": "已进入金库的费用可在“量子”页面取出",
 };
 export default dict;

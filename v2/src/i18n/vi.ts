@@ -1812,5 +1812,8 @@ const dict: Record<string, string> = {
   "The creator's fees go to vault {a}, which opens with that key and not with the wallet.": "Phí người tạo vào két {a}, két này mở bằng khóa đó chứ không phải bằng ví.",
   "It proves who launched the token and where the fees go. It says nothing about the price.": "Dấu này chứng minh ai đã ra mắt token và phí đi về đâu. Nó không nói gì về giá.",
   "the creator's vault": "két của người tạo",
+  "Your creator fees waiting in the pools": "Phí nhà sáng tạo của bạn đang chờ trong pool",
+  "Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.": "Hợp đồng của két chưa được tạo. Nó sẽ được tạo cùng thao tác đầu tiên mà khóa của bạn ký ở đây, trong cùng một giao dịch.",
+  "Fees that went to your vault are taken out on the Quantum page": "Phí đã vào két được rút ở trang Lượng tử",
 };
 export default dict;

@@ -114,7 +114,9 @@ export const orderDigest = (vault: Hex, calls: Call[], nonce: bigint, deadline: 
 
 /** A signed order as a transaction any wallet can send. The key of `wallet` has to be open. An order to a vault that
  *  isn't open yet opens it first. */
-export async function orderTx(wallet: string, vault: Vault, calls: Call[], minutes = 20): Promise<Tx> {
+export async function orderTx(wallet: string, seen: Vault, calls: Call[], minutes = 20): Promise<Tx> {
+  // it may have been opened since the page looked, by an order sent a moment ago
+  const vault = seen.open ? seen : await vaultOfKey(seen.key);
   const [nonce, now] = await Promise.all([vault.open ? chain().readContract({ address: vault.address, abi: quantumVaultAbi, functionName: "nonce" }) : 0n, chainTime()]);
   const deadline = BigInt(now + minutes * 60);
   const pk = toHex(publicKeyOf(wallet));

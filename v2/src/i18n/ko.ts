@@ -1812,5 +1812,8 @@ const dict: Record<string, string> = {
   "The creator's fees go to vault {a}, which opens with that key and not with the wallet.": "크리에이터 수수료는 {a} 금고로 가며, 이 금고는 지갑이 아니라 그 키로 열립니다.",
   "It proves who launched the token and where the fees go. It says nothing about the price.": "누가 토큰을 발행했고 수수료가 어디로 가는지 증명합니다. 가격에 대해서는 아무것도 말해 주지 않습니다.",
   "the creator's vault": "크리에이터의 금고",
+  "Your creator fees waiting in the pools": "풀에 쌓여 있는 내 크리에이터 수수료",
+  "Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.": "아직 컨트랙트가 만들어지지 않았습니다. 여기서 키가 처음 서명하는 작업과 같은 트랜잭션에서 만들어집니다.",
+  "Fees that went to your vault are taken out on the Quantum page": "금고로 간 수수료는 ‘양자 서명’ 페이지에서 꺼낼 수 있습니다",
 };
 export default dict;

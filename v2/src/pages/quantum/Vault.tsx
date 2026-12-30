@@ -6,7 +6,7 @@ import { TxLine, useTxAction, type TxStatus } from "@/components/tx";
 import { Badge, Button, Copy, cx, Modal, SectionHead, Skeleton, TokenImage } from "@/components/ui";
 import { requestConnect } from "@/components/wallet";
 import { explorerUrl } from "@/config/network";
-import { useMoney } from "@/lib/api";
+import { useMoney, useUser } from "@/lib/api";
 import { isAddress, normalizeAddress, sameAddress } from "@/lib/chain/address";
 import { fromUnits, toUnits, trimDecimals, unitsText } from "@/lib/chain/units";
 import { useAccount } from "@/lib/chain/wallet";
@@ -15,7 +15,9 @@ import { useT } from "@/lib/i18n";
 import { useQuantumKey } from "@/lib/pq/keystore";
 import { cancelRecoveryTx, claimCall, depositTx, finishRecoveryTx, guardianCall, orderTx, sendCall, rememberedVault, rememberVault, startRecoveryTx, useAssets, useRefreshVault, useVault, vaultAt, type Call, type Vault } from "@/lib/pq/vault";
 import { badCls, inputCls } from "../create/fields";
+import { batches, waits } from "../profile/CreatorFees";
 import { useWalletRewards } from "../token/api";
+import { collectManyData } from "../token/Claim";
 
 // The vault: tokens that move only with their owner's quantum key. Shown once its contracts are deployed
 // (config/quantum.ts).
@@ -48,11 +50,7 @@ export function VaultSection() {
           </Start>
         ) : vault ? (
           vault.key === key.fingerprint ? (
-            vault.open ? (
-              <OpenVault wallet={address} vault={vault} />
-            ) : (
-              <NewVault wallet={address} vault={vault} />
-            )
+            <OwnVault wallet={address} vault={vault} />
           ) : (
             <Start title={t("That vault answers to another key")} text={t("The key in this browser can't open {a}.", { a: shortAddr(vault.address) })}>
               {other && <Button onClick={() => use(undefined)}>{t("Back to my own vault")}</Button>}
@@ -105,6 +103,25 @@ function Rules() {
   );
 }
 
+/** Creator fees on their way to the vault: still in the pools of its tokens, until somebody collects them. */
+function usePoolFees(vault: string) {
+  const { data: user, isError } = useUser(vault);
+  const tokens = user?.creatorFees.tokens.filter((x) => x.mine) ?? [];
+  const rows = tokens.filter(waits);
+  // `named`: some token pays this vault. The sum alone would not do: it reads as nothing while the network is silent.
+  return { rows, total: rows.reduce((s, x) => s + x.unclaimed, 0), native: rows.reduce((s, x) => s + x.unclaimed_native, 0), named: tokens.length > 0, known: !!user || isError };
+}
+
+/** The vault of the key in this browser. Creator fees can reach it before its contract exists, so what is there is shown
+ *  either way; only one that nothing is meant for asks to be opened first. */
+function OwnVault({ wallet, vault }: { wallet: string; vault: Vault }) {
+  const { data: assets, isError } = useAssets(vault.address);
+  const fees = usePoolFees(vault.address);
+  if (!vault.open && !((assets || isError) && fees.known)) return <Skeleton className="h-[320px]" />;
+  if (!vault.open && !assets?.length && !fees.named) return <NewVault wallet={wallet} vault={vault} />;
+  return <VaultPanel wallet={wallet} vault={vault} />;
+}
+
 /** The key's vault before its contract exists: opening it is an order signed by the key, which also proves that the key
  *  works before anything goes in. Until then its address isn't shown. */
 function NewVault({ wallet, vault }: { wallet: string; vault: Vault }) {
@@ -129,21 +146,32 @@ function NewVault({ wallet, vault }: { wallet: string; vault: Vault }) {
 
 type Dialog = "in" | "out" | "guardian";
 
-function OpenVault({ wallet, vault }: { wallet: string; vault: Vault }) {
+function VaultPanel({ wallet, vault }: { wallet: string; vault: Vault }) {
   const t = useT();
   const money = useMoney();
   const { data: assets } = useAssets(vault.address);
   const { data: rewards } = useWalletRewards(vault.address);
+  const fees = usePoolFees(vault.address);
   const { busy, status, setStatus, run } = useTxAction();
   const refresh = useRefreshVault();
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [pick, setPick] = useState<string>();
+  // the server remembers a pool's sum for a while: what was just collected isn't offered again
+  const [collected, setCollected] = useState(0);
   const waiting = (rewards ?? []).filter((r) => r.claimable_native > 0);
   const total = assets?.reduce((s, a) => s + (a.value ?? 0), 0) ?? 0;
   /** Opens the key if need be, has it sign the calls and sends the order. */
   const order = async (title: string, calls: Call[], done: string) => {
     if (!(await unlockQuantum(wallet))) return false;
     return run({ title, tx: () => orderTx(wallet, vault, calls), done, onDone: refresh });
+  };
+  /** Collecting takes no signature of the key: anybody may do it, and the money can only go to the vault. */
+  const collect = async () => {
+    for (const job of batches(fees.rows)) {
+      const a = money(job.rows.reduce((s, x) => s + x.unclaimed, 0));
+      if (!(await run({ title: t("Claiming fees"), tx: { to: job.locker, data: collectManyData(job.rows.map((x) => x.position_id)) }, done: t("Claimed about {a} into your vault.", { a }), onDone: refresh }))) return;
+    }
+    setCollected(fees.native);
   };
   const show = (d: Dialog, token?: string) => {
     setPick(token);
@@ -169,22 +197,45 @@ function OpenVault({ wallet, vault }: { wallet: string; vault: Vault }) {
           <div className="label text-[10px]">{t("In your vault")}</div>
           <div className="display num mt-1.5 text-[36px] leading-none">{assets ? money(total) : "—"}</div>
           <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-muted">
-            <Copy text={vault.address} className="text-[12px]">
-              {shortAddr(vault.address, 8, 6)}
-            </Copy>
+            {vault.open ? (
+              <Copy text={vault.address} className="text-[12px]">
+                {shortAddr(vault.address, 8, 6)}
+              </Copy>
+            ) : (
+              <span className="num">{shortAddr(vault.address, 8, 6)}</span>
+            )}
             <a href={explorerUrl.address(vault.address)} target="_blank" rel="noreferrer" className="hover:text-ink">
               {t("Explorer")} ↗
             </a>
-            <span className="num">{t("orders signed: {n}", { n: Number(vault.nonce) })}</span>
+            {vault.open && <span className="num">{t("orders signed: {n}", { n: Number(vault.nonce) })}</span>}
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button onClick={() => show("in")}>{t("Put in")}</Button>
-          <Button variant="outline" disabled={!assets?.length} onClick={() => show("out")}>
+          {vault.open ? (
+            <Button onClick={() => show("in")}>{t("Put in")}</Button>
+          ) : (
+            !assets?.length && (
+              <Button disabled={busy} onClick={() => order(t("Opening your vault"), [], t("Your vault is open."))}>
+                {t("Open the vault")}
+              </Button>
+            )
+          )}
+          <Button variant={vault.open || !assets?.length ? "outline" : undefined} disabled={!assets?.length} onClick={() => show("out")}>
             {t("Take out")}
           </Button>
         </div>
       </div>
+      {!vault.open && <p className="border-t border-line px-4 py-3 text-[13px] leading-relaxed text-muted sm:px-5">{t("Its contract isn't made yet. The first thing your key signs here makes it, in the same transaction.")}</p>}
+      {fees.rows.length > 0 && fees.native !== collected && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line bg-accent-soft px-4 py-3 sm:px-5">
+          <span className="text-[13.5px] text-ink">
+            {t("Your creator fees waiting in the pools")}: <b className="num font-semibold text-accent">{money(fees.total)}</b>
+          </span>
+          <Button size="sm" disabled={busy} onClick={collect}>
+            {t("Claim into the vault")}
+          </Button>
+        </div>
+      )}
       <div className="flex-1 border-t border-line">
         {!assets ? (
           <Skeleton className="m-4 h-24" />

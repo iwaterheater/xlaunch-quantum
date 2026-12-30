@@ -1,3 +1,4 @@
+import { Link } from "react-router";
 import { encodeFunctionData, type Hex } from "viem";
 import { Button } from "@/components/ui";
 import { TxLine, useTxAction } from "@/components/tx";
@@ -54,7 +55,11 @@ export function ClaimFees({ tk, fees }: { tk: TokenFull; fees: FeeClaims | undef
           <div className="label">{t("Your unclaimed fees")}</div>
           <div className="display num mt-1 text-[26px] leading-none">{money(fees?.unclaimed ?? 0)}</div>
           <div className="num mt-1 text-[12px] text-muted">{amount}</div>
-          {vault && <div className="mt-1 text-[12px] text-accent">{t("They go to your quantum vault")}</div>}
+          {vault && (
+            <Link to="/quantum#vault" className="mt-1 block text-[12px] text-accent hover:underline">
+              {t("They go to your quantum vault")} →
+            </Link>
+          )}
         </div>
         <Button onClick={claim} disabled={busy || (!wrongNetwork && !(waiting > 0))}>
           {busy ? t("Claiming…") : wrongNetwork ? t("Switch to {chain}", { chain: NETWORK.name }) : waiting > 0 ? t("Claim {a}", { a: amount }) : t("Nothing to claim")}
