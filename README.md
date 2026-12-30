@@ -22,8 +22,9 @@ What the vault does not promise: XLaunch's 2-of-3 multisig can still change who 
 | Part | State |
 |---|---|
 | Launchpad, signed launches, public key registry | Before the event (27 December 2026), live on mainnet |
-| Vault contracts, `contracts/src/quantum/XLaunchQuantumVault*.sol` | Drafted on 27 December, not deployed yet |
-| Vaults on mainnet, creator fees into a vault, withdrawals on the site, the Quantum Launch mark | In progress during the event |
+| Vault contracts, `contracts/src/quantum/XLaunchQuantumVault*.sol` | Drafted on 27 December |
+| Vault factory on mainnet, tests of creator fees going to a vault | During the event, live since 30 December |
+| Creator fees into a vault, withdrawals on the site, the Quantum Launch mark | In progress during the event |
 
 The older code was committed here in one go on 30 December 2026, so its commit dates are later than the work. The commit messages say what was written before the event. Part of the contracts is based on earlier MIT-licensed code.
 
@@ -32,6 +33,7 @@ The older code was committed here in one go on 30 December 2026, so its commit d
 | Contract | Address |
 |---|---|
 | `XLaunchQuantumKeys`, key registry | `0xe35171C92d11871FE791535FEB7e3A9e4ddCfc36` |
+| `XLaunchQuantumVaultFactory`, one vault per key, no owner | `0x5f774371847779910D3381E3080d7F3E0F7D235d` |
 | `XLaunchPoolFactory` | `0xDe016dF17D0943DbaCA477E05B3e93885146BbD3` |
 | `XLaunchDividendFactory` | `0xfbE0491aF7fCFD346D3220fc6EB3D5Ad11A59781` |
 | `XLaunchLocker` | `0xc58DD05e7d1558fE02c713428cd83593b2754453` |
