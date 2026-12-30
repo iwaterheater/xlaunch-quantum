@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+.DS_Store
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+indexer/ponder/.ponder/
+indexer/ponder/generated/
