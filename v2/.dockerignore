@@ -1,0 +1,12 @@
+# Keys must not get into the image, and what the image builds itself must not come from this computer.
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+api/data
+**/*.tsbuildinfo
+**/.DS_Store
+Dockerfile
+.dockerignore
+*.md
+deploy

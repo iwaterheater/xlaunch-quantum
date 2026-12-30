@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <link rel="icon" type="image/svg+xml" href="/brand/mark.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/brand/mark-32.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="/brand/mark-16.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/brand/mark-192.png" />
+    <link rel="apple-touch-icon" href="/brand/mark-square-180.png" />
+    <!-- the server writes each page's own title, description and share card over this block (api/src/page.ts) -->
+    <!--head-->
+    <title>XLaunch: launch a token on X Layer</title>
+    <meta name="description" content="Launch a token on X Layer in one transaction: Uniswap liquidity locked at launch, priced in OKB, USDC or a tokenized stock, signed with post-quantum cryptography." />
+    <!--/head-->
+    <meta name="theme-color" content="#0a0a0a" />
+    <script>
+      // The language before first paint, for the browser's own spelling and line breaks.
+      try {
+        var l = localStorage.getItem("xl-lang");
+        if (l) document.documentElement.lang = l;
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
