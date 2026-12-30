@@ -39,13 +39,15 @@ The older code was committed here in one go on 30 December 2026, so its commit d
 
 ## Check it yourself
 
-**A signed launch:** open [xlaunch.fun/quantum](https://xlaunch.fun/quantum) and paste the address of a token launched since 27 December. The page checks the signature in your browser and through X Layer.
+**A signed launch:** open [xlaunch.fun/quantum](https://xlaunch.fun/quantum) and enter the address of a token launched since 27 December. The page checks the signature in your browser and through X Layer.
 
 **The contracts** ([Foundry](https://getfoundry.sh)):
 
 ```bash
-git clone --recurse-submodules https://github.com/iwaterheater/xlaunch-quantum
-cd xlaunch-quantum/contracts
+git clone https://github.com/iwaterheater/xlaunch-quantum
+cd xlaunch-quantum
+git submodule update --init --depth 1
+cd contracts
 forge test --match-path 'test/Quantum*.t.sol'
 ```
 
@@ -60,7 +62,7 @@ npm run build && npm run build --prefix api
 npm start --prefix api
 ```
 
-It opens on http://127.0.0.1:8890 and reads the public XLaunch indexer.
+It opens on http://127.0.0.1:8890 and reads the public XLaunch indexer. A copy has no platform key, so launching is off in it; everything else works.
 
 ## Layout
 
