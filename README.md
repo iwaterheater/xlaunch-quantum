@@ -29,8 +29,8 @@ What the vault does not promise: XLaunch's 2-of-3 multisig can still change who 
 | Vault contracts, `contracts/src/quantum/XLaunchQuantumVault*.sol` | Drafted on 27 December |
 | Vault factory on mainnet, tests of creator fees going to a vault | During the event, live since 30 December |
 | Quantum Launch: creator fees into the creator's vault, both signatures naming it, the mark on the token's page | During the event, on [xlaunch.fun/create](https://xlaunch.fun/create) since 30 December |
-| Creator fees shown, collected and withdrawn on the vault's page | During the event, on [xlaunch.fun/quantum](https://xlaunch.fun/quantum#vault) since 30 December. Checked on a fork of mainnet; no real token has used it yet |
-| The rules for other launchpads and the independent checker, `v2/scripts/check-launch.mjs` | During the event, 30 December. Tried on real signed tokens; the vault part on made-up answers, since no real token has a vault yet |
+| Creator fees shown, collected and withdrawn on the vault's page | During the event, on [xlaunch.fun/quantum](https://xlaunch.fun/quantum#vault) since 30 December. Withdrawal is checked on a fork of mainnet, not yet with a real token |
+| The rules for other launchpads and the independent checker, `v2/scripts/check-launch.mjs` | During the event, 30 December. Tried on real tokens, among them the first Quantum Launch by a creator outside our team, 31 December: `0xc5f7ae8bc5924c41cd4240c04f11b3572e690196` |
 
 The older code was committed here in one go on 30 December 2026, so its commit dates are later than the work. The commit messages say what was written before the event. Part of the contracts is based on earlier MIT-licensed code.
 
@@ -54,7 +54,7 @@ The older code was committed here in one go on 30 December 2026, so its commit d
 ```bash
 cd v2
 npm ci
-node scripts/check-launch.mjs 0xf0ecdefa647387a94fbfd2715cd0096b55bf0196
+node scripts/check-launch.mjs 0xc5f7ae8bc5924c41cd4240c04f11b3572e690196
 ```
 
 **The contracts** ([Foundry](https://getfoundry.sh)):
