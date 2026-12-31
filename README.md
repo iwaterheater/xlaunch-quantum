@@ -17,6 +17,8 @@ Every launch through the new factories needs an ML-DSA-65 (FIPS 204) signature b
 3. To withdraw, the key signs the exact calls. The vault asks the precompile whether the signature is good before anything moves.
 4. An ordinary wallet only submits the transaction and pays the gas.
 
+The rules are written down in [QUANTUM-LAUNCH.md](QUANTUM-LAUNCH.md), so that other launchpads on X Layer can follow them. The vault factory has no owner and is open to them as it is.
+
 What the vault does not promise: XLaunch's 2-of-3 multisig can still change who receives fees that have **not been collected yet**. It has no access to what has reached the vault. A lost key without a guardian means a lost vault.
 
 ## What is new, and what existed before
@@ -28,6 +30,7 @@ What the vault does not promise: XLaunch's 2-of-3 multisig can still change who 
 | Vault factory on mainnet, tests of creator fees going to a vault | During the event, live since 30 December |
 | Quantum Launch: creator fees into the creator's vault, both signatures naming it, the mark on the token's page | During the event, on [xlaunch.fun/create](https://xlaunch.fun/create) since 30 December |
 | Creator fees shown, collected and withdrawn on the vault's page | During the event, on [xlaunch.fun/quantum](https://xlaunch.fun/quantum#vault) since 30 December. Checked on a fork of mainnet; no real token has used it yet |
+| The rules for other launchpads and the independent checker, `v2/scripts/check-launch.mjs` | During the event, 30 December. Tried on real signed tokens; the vault part on made-up answers, since no real token has a vault yet |
 
 The older code was committed here in one go on 30 December 2026, so its commit dates are later than the work. The commit messages say what was written before the event. Part of the contracts is based on earlier MIT-licensed code.
 
@@ -45,6 +48,14 @@ The older code was committed here in one go on 30 December 2026, so its commit d
 ## Check it yourself
 
 **A signed launch:** open [xlaunch.fun/quantum](https://xlaunch.fun/quantum) and enter the address of a token launched since 27 December. The page checks the signature in your browser and through X Layer.
+
+**The same without our website and server:** this script asks only X Layer and IPFS, and shares no code with the site. It also names the vault that receives the creator's fees, if the token is a Quantum Launch.
+
+```bash
+cd v2
+npm ci
+node scripts/check-launch.mjs 0xf0ecdefa647387a94fbfd2715cd0096b55bf0196
+```
 
 **The contracts** ([Foundry](https://getfoundry.sh)):
 
